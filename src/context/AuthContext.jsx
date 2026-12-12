@@ -27,11 +27,38 @@ export function AuthProvider({ children }) {
       setCurrentUser(null);
       return null;
     }
-    const { data } = await supabase
+    let { data, error } = await supabase
       .from('profiles')
       .select('*')
       .eq('uid', authUser.id)
-      .single();
+      .maybeSingle();
+
+    // Auto-create safe profile row if user registered before schema trigger existed
+    if (!data && !error) {
+      const metaRole = authUser.user_metadata?.role;
+      const safeRole = ['learner', 'explainer', 'both'].includes(metaRole) ? metaRole : 'learner';
+      const fallbackInsert = {
+        uid: authUser.id,
+        display_name:
+          authUser.user_metadata?.display_name ||
+          authUser.email?.split('@')[0] ||
+          'DoubtX User',
+        email: (authUser.email || '').toLowerCase(),
+        role: safeRole,
+        bio: authUser.user_metadata?.bio || '',
+        expertise: Array.isArray(authUser.user_metadata?.expertise)
+          ? authUser.user_metadata.expertise
+          : [],
+        email_verified: Boolean(authUser.email_confirmed_at),
+        is_admin: false,
+      };
+      const inserted = await supabase
+        .from('profiles')
+        .upsert(fallbackInsert, { onConflict: 'uid' })
+        .select('*')
+        .maybeSingle();
+      if (inserted.data) data = inserted.data;
+    }
 
     const mapped = data
       ? mapProfileRow(data)

@@ -287,6 +287,10 @@ create policy "Profiles readable by authenticated users"
   on public.profiles for select
   using (auth.role() = 'authenticated');
 
+create policy "Users can insert own safe profile"
+  on public.profiles for insert
+  with check (auth.uid() = uid and is_admin = false);
+
 create policy "Users can update own safe profile fields"
   on public.profiles for update
   using (auth.uid() = uid or public.is_admin_user())
@@ -735,3 +739,11 @@ create policy "Authenticated users upload answer attachments"
 create policy "Anyone reads answer attachments"
   on storage.objects for select
   using (bucket_id = 'answer-attachments');
+
+-- Enable realtime updates on marketplace tables (safe if already added)
+do $$
+begin
+  alter publication supabase_realtime add table public.questions, public.answers, public.claims, public.messages, public.notifications;
+exception when duplicate_object then
+  null;
+end $$;

@@ -243,6 +243,10 @@ export const marketplaceService = {
       supabase.from('reports').select('*').order('created_at', { ascending: false }),
     ]);
 
+    if (questionsRes.error) {
+      throw new Error(`Failed to load questions: ${questionsRes.error.message}`);
+    }
+
     return {
       users: (profilesRes.data || []).map(mapProfileRow),
       subjects:

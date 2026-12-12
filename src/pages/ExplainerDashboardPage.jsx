@@ -10,6 +10,7 @@ import {
   Award,
   Sparkles,
   BrainCircuit,
+  RefreshCw,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useMarketplace } from '../context/MarketplaceContext';
@@ -19,12 +20,15 @@ import { formatDate, formatINR } from '../utils/formatters';
 
 export function ExplainerDashboardPage() {
   const { currentUser } = useAuth();
-  const { questions, answers, transactions, reviews, actions } = useMarketplace();
+  const { questions, answers, transactions, reviews, loading, error, refresh, actions } = useMarketplace();
   const [aiNote, setAiNote] = useState('');
   const [claimingId, setClaimingId] = useState('');
   const [errMsg, setErrMsg] = useState('');
   const navigate = useNavigate();
 
+  const ownOpenQuestionsCount = questions.filter(
+    (q) => q.status === 'open' && q.learnerId === currentUser.uid
+  ).length;
   const availableQuestions = questions.filter(
     (q) => q.status === 'open' && q.learnerId !== currentUser.uid
   );
@@ -212,19 +216,37 @@ export function ExplainerDashboardPage() {
                 </h2>
                 <button
                   type="button"
+                  onClick={refresh}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-3 py-1 text-[11px] text-zinc-300 hover:border-[#6D001A]"
+                >
+                  <RefreshCw className={`h-3 w-3 ${loading ? 'animate-spin' : ''}`} /> Refresh
+                </button>
+                <button
+                  type="button"
                   onClick={handleAiMatchStub}
                   className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-3 py-1 text-[11px] text-zinc-300 hover:border-[#6D001A]"
                 >
                   <BrainCircuit className="h-3.5 w-3.5 text-[#F2B8C6]" /> Smart Match (Architecture Stub)
                 </button>
               </div>
+              {error && (
+                <div className="mt-3 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-200">
+                  {error}
+                </div>
+              )}
               {aiNote && <p className="mt-3 text-xs text-amber-300">{aiNote}</p>}
 
               <div className="mt-4 space-y-3">
                 {availableQuestions.length === 0 ? (
-                  <p className="py-8 text-center text-xs text-zinc-500">
-                    No open questions right now.
-                  </p>
+                  <div className="py-8 text-center text-xs text-zinc-400">
+                    <p>No claimable questions from other learners right now.</p>
+                    {ownOpenQuestionsCount > 0 && (
+                      <p className="mt-2 text-[#F2B8C6]">
+                        You have {ownOpenQuestionsCount} open doubt{ownOpenQuestionsCount > 1 ? 's' : ''} in{' '}
+                        <Link to="/marketplace" className="underline">Marketplace</Link> — self-claiming your own question is blocked, so test claiming from a second explainer account.
+                      </p>
+                    )}
+                  </div>
                 ) : (
                   availableQuestions.map((q) => (
                     <div

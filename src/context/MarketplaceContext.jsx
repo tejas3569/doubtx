@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { isSupabaseConfigured } from '../config/supabase';
+import { supabase, isSupabaseConfigured } from '../config/supabase';
+import { DEMO_SEED_STATE } from '../data/demoSeed';
 import {
   loadDemoState,
   resetDemoState,
@@ -9,9 +10,24 @@ import { useAuth } from './AuthContext';
 
 const MarketplaceContext = createContext(null);
 
+const EMPTY_LIVE_STATE = {
+  users: [],
+  subjects: DEMO_SEED_STATE.subjects,
+  questions: [],
+  claims: [],
+  answers: [],
+  transactions: [],
+  reviews: [],
+  messages: [],
+  notifications: [],
+  reports: [],
+};
+
 export function MarketplaceProvider({ children }) {
   const { currentUser, refreshCurrentUser } = useAuth();
-  const [data, setData] = useState(() => loadDemoState());
+  const [data, setData] = useState(() =>
+    isSupabaseConfigured ? EMPTY_LIVE_STATE : loadDemoState()
+  );
   const [loading, setLoading] = useState(isSupabaseConfigured);
   const [error, setError] = useState('');
 
@@ -36,6 +52,23 @@ export function MarketplaceProvider({ children }) {
   useEffect(() => {
     refresh();
   }, [refresh, currentUser?.uid]);
+
+  // Live Supabase Realtime sync across users/tabs
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase) return undefined;
+    const channel = supabase
+      .channel('doubtx-live-sync')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'questions' }, () => refresh())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'answers' }, () => refresh())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'claims' }, () => refresh())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, () => refresh())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications' }, () => refresh())
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [refresh]);
 
   const actions = {
     async createQuestion(payload) {
