@@ -54,7 +54,7 @@ export function AdminDashboardPage() {
             </span>
             <h1 className="mt-2 text-3xl font-extrabold text-white">DoubtX Admin Console</h1>
             <p className="mt-1 text-xs text-zinc-400">
-              Admin privileges are enforced server-side via Firebase custom claims (never via public signup).
+              Admin privileges are enforced server-side in PostgreSQL RLS &amp; RPCs (never via public signup).
             </p>
           </div>
         </div>

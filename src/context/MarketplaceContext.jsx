@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { isFirebaseConfigured } from '../config/firebase';
+import { isSupabaseConfigured } from '../config/supabase';
 import {
   loadDemoState,
   resetDemoState,
@@ -12,13 +12,13 @@ const MarketplaceContext = createContext(null);
 export function MarketplaceProvider({ children }) {
   const { currentUser, refreshCurrentUser } = useAuth();
   const [data, setData] = useState(() => loadDemoState());
-  const [loading, setLoading] = useState(isFirebaseConfigured);
+  const [loading, setLoading] = useState(isSupabaseConfigured);
   const [error, setError] = useState('');
 
   const refresh = useCallback(async () => {
     try {
       setError('');
-      if (isFirebaseConfigured) {
+      if (isSupabaseConfigured) {
         setLoading(true);
         const live = await marketplaceService.fetchAllLive();
         if (live) setData(live);

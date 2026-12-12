@@ -21,7 +21,7 @@ export function AuthPage() {
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
 
-  const { login, register, sendPasswordReset, loginDemoPreset, isLiveFirebase } = useAuth();
+  const { login, register, sendPasswordReset, loginDemoPreset, isLiveBackend } = useAuth();
   const { subjects } = useMarketplace();
   const navigate = useNavigate();
 
@@ -258,19 +258,17 @@ export function AuthPage() {
           <div className="rounded-3xl border border-white/15 bg-[#121214] p-7">
             <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#F2B8C6]">
               <Sparkles className="h-4 w-4 text-[#E85D75]" />
-              {isLiveFirebase ? 'Firebase Authentication Active' : 'Demo Sandbox Quick Switch'}
+              {isLiveBackend ? 'Supabase Authentication Active' : 'Demo Sandbox Quick Switch'}
             </div>
 
-            {isLiveFirebase ? (
+            {isLiveBackend ? (
               <p className="mt-3 text-sm leading-relaxed text-zinc-400">
-                DoubtX is connected to live Firebase Authentication. Email verification is
-                sent upon registration, and admin privileges are granted solely via server
-                custom claims.
+                DoubtX is connected to live Supabase Authentication &amp; PostgreSQL RLS. Email verification is sent upon registration, and admin privileges are granted solely in the database.
               </p>
             ) : (
               <>
                 <p className="mt-3 text-xs leading-relaxed text-zinc-400">
-                  Firebase environment variables are not configured yet, so you can explore
+                  Supabase environment variables are not configured yet, so you can explore
                   every workflow using these clearly labeled sample sandbox accounts:
                 </p>
 

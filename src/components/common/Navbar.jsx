@@ -19,7 +19,7 @@ import { useMarketplace } from '../../context/MarketplaceContext';
 import { formatDateTime } from '../../utils/formatters';
 
 export function Navbar() {
-  const { currentUser, logout, isLiveFirebase } = useAuth();
+  const { currentUser, logout, isLiveBackend } = useAuth();
   const { notifications, actions } = useMarketplace();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -50,9 +50,9 @@ export function Navbar() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-white/10 bg-[#000000]/95 backdrop-blur-xl">
-      {!isLiveFirebase && (
+      {!isLiveBackend && (
         <div className="border-b border-[#6D001A] bg-[#6D001A]/40 px-4 py-1.5 text-center text-xs text-white">
-          <span className="font-semibold text-[#F2B8C6]">Interactive Demo Sandbox Mode</span> — Firebase env keys not set. Data persists in your browser &amp; INR payments run in simulated development mode.
+          <span className="font-semibold text-[#F2B8C6]">Interactive Demo Sandbox Mode</span> — Supabase env keys not set. Data persists in your browser &amp; INR payments run in simulated development mode.
         </div>
       )}
 

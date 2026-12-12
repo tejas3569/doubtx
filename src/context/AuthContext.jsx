@@ -1,16 +1,6 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
-import {
-  createUserWithEmailAndPassword,
-  signInWithEmailAndPassword,
-  signOut,
-  sendEmailVerification,
-  sendPasswordResetEmail,
-  onAuthStateChanged,
-  updateProfile as updateFirebaseAuthProfile,
-} from 'firebase/auth';
-import { doc, getDoc, setDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
-import { auth, db, isFirebaseConfigured } from '../config/firebase';
-import { loadDemoState, saveDemoState } from '../services/marketplaceService';
+import { supabase, isSupabaseConfigured } from '../config/supabase';
+import { loadDemoState, saveDemoState, mapProfileRow } from '../services/marketplaceService';
 
 const DEMO_SESSION_KEY = 'doubtx_demo_uid_v1';
 
@@ -32,55 +22,64 @@ export function AuthProvider({ children }) {
     return found;
   }, []);
 
+  const loadSupabaseProfile = useCallback(async (authUser) => {
+    if (!authUser || !supabase) {
+      setCurrentUser(null);
+      return null;
+    }
+    const { data } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('uid', authUser.id)
+      .single();
+
+    const mapped = data
+      ? mapProfileRow(data)
+      : {
+          uid: authUser.id,
+          email: authUser.email,
+          displayName: authUser.user_metadata?.display_name || authUser.email?.split('@')[0],
+          role: authUser.user_metadata?.role || 'learner',
+          bio: '',
+          expertise: [],
+          isAdmin: false,
+          status: 'active',
+          totalEarnings: 0,
+          completedCount: 0,
+          ratingAvg: 0,
+          reviewCount: 0,
+          blockedUsers: [],
+        };
+
+    mapped.emailVerified = Boolean(authUser.email_confirmed_at);
+    setCurrentUser(mapped);
+    return mapped;
+  }, []);
+
   useEffect(() => {
-    if (isFirebaseConfigured && auth) {
-      const unsub = onAuthStateChanged(auth, async (fbUser) => {
-        if (!fbUser) {
-          setCurrentUser(null);
-          setLoading(false);
-          return;
-        }
-        try {
-          const tokenResult = await fbUser.getIdTokenResult();
-          const userSnap = await getDoc(doc(db, 'users', fbUser.uid));
-          const profile = userSnap.exists() ? userSnap.data() : {};
-          setCurrentUser({
-            uid: fbUser.uid,
-            email: fbUser.email,
-            displayName: profile.displayName || fbUser.displayName || fbUser.email?.split('@')[0],
-            emailVerified: fbUser.emailVerified,
-            role: profile.role || 'learner',
-            bio: profile.bio || '',
-            expertise: profile.expertise || [],
-            status: profile.status || 'active',
-            totalEarnings: profile.totalEarnings || 0,
-            completedCount: profile.completedCount || 0,
-            ratingAvg: profile.ratingAvg || 0,
-            reviewCount: profile.reviewCount || 0,
-            blockedUsers: profile.blockedUsers || [],
-            isAdmin: tokenResult.claims?.admin === true,
-          });
-        } catch {
-          setCurrentUser({
-            uid: fbUser.uid,
-            email: fbUser.email,
-            displayName: fbUser.displayName || 'DoubtX User',
-            emailVerified: fbUser.emailVerified,
-            role: 'learner',
-            isAdmin: false,
-          });
-        } finally {
-          setLoading(false);
-        }
+    if (isSupabaseConfigured && supabase) {
+      let mounted = true;
+      supabase.auth.getSession().then(async ({ data }) => {
+        if (!mounted) return;
+        await loadSupabaseProfile(data?.session?.user || null);
+        setLoading(false);
       });
-      return unsub;
+
+      const { data: listener } = supabase.auth.onAuthStateChange(async (_event, session) => {
+        await loadSupabaseProfile(session?.user || null);
+        setLoading(false);
+      });
+
+      return () => {
+        mounted = false;
+        listener?.subscription?.unsubscribe();
+      };
     }
 
-    // Demo Sandbox Session
     const savedUid = localStorage.getItem(DEMO_SESSION_KEY);
     syncDemoUser(savedUid);
     setLoading(false);
-  }, [syncDemoUser]);
+  }, [loadSupabaseProfile, syncDemoUser]);
 
   const register = async ({ displayName, email, password, role, expertise = [], bio = '' }) => {
     setAuthNotice('');
@@ -88,33 +87,33 @@ export function AuthProvider({ children }) {
       throw new Error('Please select Learner, Explainer, or Both.');
     }
 
-    if (isFirebaseConfigured && auth && db) {
-      const cred = await createUserWithEmailAndPassword(auth, email, password);
-      await updateFirebaseAuthProfile(cred.user, { displayName });
-      await sendEmailVerification(cred.user);
-      const userDoc = {
-        uid: cred.user.uid,
-        displayName: displayName.trim(),
+    if (isSupabaseConfigured && supabase) {
+      const { data, error } = await supabase.auth.signUp({
         email: email.trim().toLowerCase(),
-        role,
-        bio: bio.trim(),
-        expertise,
-        emailVerified: false,
-        isAdmin: false,
-        status: 'active',
-        totalEarnings: 0,
-        completedCount: 0,
-        ratingAvg: 0,
-        reviewCount: 0,
-        blockedUsers: [],
-        createdAt: serverTimestamp(),
-      };
-      await setDoc(doc(db, 'users', cred.user.uid), userDoc);
-      setAuthNotice('Verification email sent! Please verify your inbox.');
-      return userDoc;
+        password,
+        options: {
+          data: {
+            display_name: displayName.trim(),
+            role,
+            bio: bio.trim(),
+            expertise,
+          },
+        },
+      });
+      if (error) throw new Error(error.message);
+      setAuthNotice('Check your email for the Supabase verification link.');
+      if (data.user) {
+        return {
+          uid: data.user.id,
+          displayName: displayName.trim(),
+          email: email.trim().toLowerCase(),
+          role,
+          isAdmin: false,
+        };
+      }
+      return { role, isAdmin: false };
     }
 
-    // Demo Sandbox registration
     const state = loadDemoState();
     const exists = state.users.some((u) => u.email.toLowerCase() === email.trim().toLowerCase());
     if (exists) {
@@ -124,12 +123,12 @@ export function AuthProvider({ children }) {
       uid: `demo-user-${Date.now()}`,
       displayName: displayName.trim(),
       email: email.trim().toLowerCase(),
-      password, // stored locally only in sandbox demo
+      password,
       role,
       bio: bio.trim(),
       expertise,
       emailVerified: false,
-      isAdmin: false, // Never assignable via public registration
+      isAdmin: false,
       status: 'active',
       totalEarnings: 0,
       completedCount: 0,
@@ -143,15 +142,19 @@ export function AuthProvider({ children }) {
     saveDemoState(state);
     localStorage.setItem(DEMO_SESSION_KEY, newUser.uid);
     setCurrentUser(newUser);
-    setAuthNotice('Sandbox verification link simulated — click "Verify Email" in Profile or Auth banner.');
+    setAuthNotice('Sandbox verification link simulated — click "Verify Email" in Profile.');
     return newUser;
   };
 
   const login = async (email, password) => {
     setAuthNotice('');
-    if (isFirebaseConfigured && auth) {
-      const cred = await signInWithEmailAndPassword(auth, email, password);
-      return cred.user;
+    if (isSupabaseConfigured && supabase) {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: email.trim().toLowerCase(),
+        password,
+      });
+      if (error) throw new Error(error.message);
+      return loadSupabaseProfile(data.user);
     }
 
     const state = loadDemoState();
@@ -159,7 +162,7 @@ export function AuthProvider({ children }) {
       (u) => u.email.toLowerCase() === email.trim().toLowerCase()
     );
     if (!found) {
-      throw new Error('Invalid email or password. Try a Demo Sandbox quick-login profile below.');
+      throw new Error('Invalid email or password. Try a Demo Sandbox quick-login profile.');
     }
     if (found.password && found.password !== password) {
       throw new Error('Incorrect password.');
@@ -173,14 +176,15 @@ export function AuthProvider({ children }) {
   };
 
   const loginDemoPreset = (uid) => {
-    if (isFirebaseConfigured) return;
+    if (isSupabaseConfigured) return null;
     localStorage.setItem(DEMO_SESSION_KEY, uid);
     return syncDemoUser(uid);
   };
 
   const logout = async () => {
-    if (isFirebaseConfigured && auth) {
-      await signOut(auth);
+    if (isSupabaseConfigured && supabase) {
+      await supabase.auth.signOut();
+      setCurrentUser(null);
     } else {
       localStorage.removeItem(DEMO_SESSION_KEY);
       setCurrentUser(null);
@@ -188,17 +192,22 @@ export function AuthProvider({ children }) {
   };
 
   const sendPasswordReset = async (email) => {
-    if (isFirebaseConfigured && auth) {
-      await sendPasswordResetEmail(auth, email);
-      return 'Password reset email dispatched via Firebase Authentication.';
+    if (isSupabaseConfigured && supabase) {
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase());
+      if (error) throw new Error(error.message);
+      return 'Password reset email dispatched via Supabase Authentication.';
     }
-    return `Demo Sandbox: Password reset flow simulated for ${email}. (Connect Firebase Auth for live emails.)`;
+    return `Demo Sandbox: Password reset flow simulated for ${email}. (Connect Supabase for live emails.)`;
   };
 
   const triggerEmailVerification = async () => {
-    if (isFirebaseConfigured && auth?.currentUser) {
-      await sendEmailVerification(auth.currentUser);
-      return 'Verification email sent to your registered address.';
+    if (isSupabaseConfigured && supabase && currentUser?.email) {
+      const { error } = await supabase.auth.resend({
+        type: 'signup',
+        email: currentUser.email,
+      });
+      if (error) throw new Error(error.message);
+      return 'Verification email resent to your registered address.';
     }
     if (!currentUser) return '';
     const state = loadDemoState();
@@ -221,8 +230,18 @@ export function AuthProvider({ children }) {
       onlineStatus: updates.onlineStatus ?? currentUser.onlineStatus ?? 'available',
     };
 
-    if (isFirebaseConfigured && db) {
-      await updateDoc(doc(db, 'users', currentUser.uid), safeUpdates);
+    if (isSupabaseConfigured && supabase) {
+      const { error } = await supabase
+        .from('profiles')
+        .update({
+          display_name: safeUpdates.displayName,
+          role: safeUpdates.role,
+          bio: safeUpdates.bio,
+          expertise: safeUpdates.expertise,
+          online_status: safeUpdates.onlineStatus,
+        })
+        .eq('uid', currentUser.uid);
+      if (error) throw new Error(error.message);
       setCurrentUser((prev) => ({ ...prev, ...safeUpdates }));
       return;
     }
@@ -236,11 +255,14 @@ export function AuthProvider({ children }) {
     }
   };
 
-  const refreshCurrentUser = useCallback(() => {
-    if (!isFirebaseConfigured && currentUser?.uid) {
+  const refreshCurrentUser = useCallback(async () => {
+    if (isSupabaseConfigured && supabase) {
+      const { data } = await supabase.auth.getUser();
+      if (data?.user) await loadSupabaseProfile(data.user);
+    } else if (currentUser?.uid) {
       syncDemoUser(currentUser.uid);
     }
-  }, [currentUser?.uid, syncDemoUser]);
+  }, [currentUser?.uid, loadSupabaseProfile, syncDemoUser]);
 
   return (
     <AuthContext.Provider
@@ -248,7 +270,7 @@ export function AuthProvider({ children }) {
         currentUser,
         loading,
         authNotice,
-        isLiveFirebase: isFirebaseConfigured,
+        isLiveBackend: isSupabaseConfigured,
         register,
         login,
         loginDemoPreset,

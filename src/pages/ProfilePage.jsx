@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useMarketplace } from '../context/MarketplaceContext';
 
 export function ProfilePage() {
-  const { currentUser, updateProfile, triggerEmailVerification, isLiveFirebase } = useAuth();
+  const { currentUser, updateProfile, triggerEmailVerification, isLiveBackend } = useAuth();
   const { subjects, actions } = useMarketplace();
 
   const [displayName, setDisplayName] = useState(currentUser?.displayName || '');
@@ -155,7 +155,7 @@ export function ProfilePage() {
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-5">
-            {!isLiveFirebase ? (
+            {!isLiveBackend ? (
               <button
                 type="button"
                 onClick={() => {

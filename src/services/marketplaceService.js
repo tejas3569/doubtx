@@ -1,19 +1,4 @@
-import {
-  collection,
-  doc,
-  addDoc,
-  setDoc,
-  updateDoc,
-  deleteDoc,
-  getDoc,
-  getDocs,
-  query,
-  orderBy,
-  serverTimestamp,
-} from 'firebase/firestore';
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
-import { httpsCallable } from 'firebase/functions';
-import { db, storage, functions, isFirebaseConfigured } from '../config/firebase';
+import { supabase, isSupabaseConfigured } from '../config/supabase';
 import { DEMO_SEED_STATE } from '../data/demoSeed';
 import { calculateCommissionSplit, formatFileSize } from '../utils/formatters';
 
@@ -54,7 +39,6 @@ export function resetDemoState() {
 function fileToPreviewUrl(file) {
   return new Promise((resolve) => {
     if (!file) return resolve('');
-    // For video or large files (>1.5MB), use an object URL to avoid localStorage quota overflow
     if (file.size > 1.5 * 1024 * 1024 || file.type.startsWith('video/')) {
       return resolve(URL.createObjectURL(file));
     }
@@ -65,18 +49,19 @@ function fileToPreviewUrl(file) {
   });
 }
 
-export async function uploadAttachment(file, folderPath) {
+export async function uploadAttachment(file, bucketName, folderPath) {
   if (!file) return null;
-  if (isFirebaseConfigured && storage) {
+  if (isSupabaseConfigured && supabase) {
     const safeName = `${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
-    const storageRef = ref(storage, `${folderPath}/${safeName}`);
-    await uploadBytes(storageRef, file);
-    const url = await getDownloadURL(storageRef);
+    const objectPath = `${folderPath}/${safeName}`;
+    const { error } = await supabase.storage.from(bucketName).upload(objectPath, file);
+    if (error) throw new Error(error.message);
+    const { data } = supabase.storage.from(bucketName).getPublicUrl(objectPath);
     return {
       name: file.name,
       type: file.type,
       sizeLabel: formatFileSize(file.size),
-      url,
+      url: data.publicUrl,
     };
   }
 
@@ -90,45 +75,188 @@ export async function uploadAttachment(file, folderPath) {
   };
 }
 
+// Row mappers between Postgres snake_case and React camelCase
+export function mapProfileRow(row) {
+  if (!row) return null;
+  return {
+    uid: row.uid,
+    displayName: row.display_name,
+    email: row.email,
+    role: row.role,
+    bio: row.bio || '',
+    expertise: row.expertise || [],
+    emailVerified: Boolean(row.email_verified),
+    isAdmin: Boolean(row.is_admin),
+    status: row.status || 'active',
+    totalEarnings: Number(row.total_earnings || 0),
+    completedCount: Number(row.completed_count || 0),
+    ratingAvg: Number(row.rating_avg || 0),
+    reviewCount: Number(row.review_count || 0),
+    onlineStatus: row.online_status || 'available',
+    blockedUsers: row.blocked_users || [],
+    createdAt: row.created_at,
+  };
+}
+
+function mapQuestionRow(row) {
+  return {
+    id: row.id,
+    learnerId: row.learner_id,
+    learnerName: row.learner_name,
+    title: row.title,
+    description: row.description,
+    subject: row.subject,
+    topic: row.topic,
+    difficulty: row.difficulty,
+    expectedFormat: row.expected_format,
+    deadline: row.deadline,
+    offeredPrice: Number(row.offered_price),
+    status: row.status,
+    paymentStatus: row.payment_status,
+    assignedExplainerId: row.assigned_explainer_id,
+    assignedExplainerName: row.assigned_explainer_name,
+    claimId: row.claim_id,
+    reviewed: Boolean(row.reviewed),
+    moderationNote: row.moderation_note || '',
+    attachments: row.attachments || [],
+    claimedAt: row.claimed_at,
+    completedAt: row.completed_at,
+    createdAt: row.created_at,
+  };
+}
+
+function mapAnswerRow(row) {
+  return {
+    id: row.id,
+    questionId: row.question_id,
+    learnerId: row.learner_id,
+    explainerId: row.explainer_id,
+    explainerName: row.explainer_name,
+    method: row.method,
+    title: row.title,
+    summary: row.summary || '',
+    steps: row.steps || [],
+    richContent: row.rich_content || '',
+    attachments: row.attachments || [],
+    videoUrl: row.video_url || '',
+    status: row.status,
+    revisionNote: row.revision_note || '',
+    createdAt: row.created_at,
+  };
+}
+
+function mapTransactionRow(row) {
+  return {
+    id: row.id,
+    questionId: row.question_id,
+    questionTitle: row.question_title,
+    learnerId: row.learner_id,
+    explainerId: row.explainer_id,
+    currency: row.currency,
+    grossAmount: Number(row.gross_amount),
+    platformCommission: Number(row.platform_commission),
+    explainerEarnings: Number(row.explainer_earnings),
+    mode: row.mode,
+    status: row.status,
+    createdAt: row.created_at,
+  };
+}
+
+function mapReviewRow(row) {
+  return {
+    id: row.id,
+    questionId: row.question_id,
+    learnerId: row.learner_id,
+    learnerName: row.learner_name,
+    explainerId: row.explainer_id,
+    rating: Number(row.rating),
+    clarityRating: Number(row.clarity_rating),
+    usefulnessRating: Number(row.usefulness_rating),
+    comment: row.comment,
+    createdAt: row.created_at,
+  };
+}
+
+function mapMessageRow(row) {
+  return {
+    id: row.id,
+    questionId: row.question_id,
+    participants: row.participants || [],
+    senderId: row.sender_id,
+    senderName: row.sender_name,
+    text: row.text,
+    createdAt: row.created_at,
+  };
+}
+
+function mapNotificationRow(row) {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    title: row.title,
+    message: row.message,
+    type: row.type,
+    questionId: row.question_id,
+    read: Boolean(row.read),
+    createdAt: row.created_at,
+  };
+}
+
+function mapReportRow(row) {
+  return {
+    id: row.id,
+    reporterId: row.reporter_id,
+    reporterName: row.reporter_name,
+    targetType: row.target_type,
+    targetId: row.target_id,
+    reason: row.reason,
+    status: row.status,
+    resolutionNote: row.resolution_note || '',
+    createdAt: row.created_at,
+  };
+}
+
 export const marketplaceService = {
   async fetchAllLive() {
-    if (!isFirebaseConfigured || !db) return null;
+    if (!isSupabaseConfigured || !supabase) return null;
     const [
-      usersSnap,
-      subjectsSnap,
-      questionsSnap,
-      claimsSnap,
-      answersSnap,
-      txSnap,
-      reviewsSnap,
-      messagesSnap,
-      notifsSnap,
-      reportsSnap,
+      profilesRes,
+      subjectsRes,
+      questionsRes,
+      claimsRes,
+      answersRes,
+      txRes,
+      reviewsRes,
+      messagesRes,
+      notifsRes,
+      reportsRes,
     ] = await Promise.all([
-      getDocs(collection(db, 'users')),
-      getDocs(collection(db, 'subjects')),
-      getDocs(query(collection(db, 'questions'), orderBy('createdAt', 'desc'))),
-      getDocs(collection(db, 'claims')),
-      getDocs(collection(db, 'answers')),
-      getDocs(collection(db, 'transactions')),
-      getDocs(collection(db, 'reviews')),
-      getDocs(query(collection(db, 'messages'), orderBy('createdAt', 'asc'))),
-      getDocs(query(collection(db, 'notifications'), orderBy('createdAt', 'desc'))),
-      getDocs(collection(db, 'reports')),
+      supabase.from('profiles').select('*'),
+      supabase.from('subjects').select('*').order('name', { ascending: true }),
+      supabase.from('questions').select('*').order('created_at', { ascending: false }),
+      supabase.from('claims').select('*').order('claimed_at', { ascending: false }),
+      supabase.from('answers').select('*').order('created_at', { ascending: false }),
+      supabase.from('transactions').select('*').order('created_at', { ascending: false }),
+      supabase.from('reviews').select('*').order('created_at', { ascending: false }),
+      supabase.from('messages').select('*').order('created_at', { ascending: true }),
+      supabase.from('notifications').select('*').order('created_at', { ascending: false }),
+      supabase.from('reports').select('*').order('created_at', { ascending: false }),
     ]);
 
-    const mapSnap = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() }));
     return {
-      users: mapSnap(usersSnap),
-      subjects: subjectsSnap.empty ? DEMO_SEED_STATE.subjects : mapSnap(subjectsSnap),
-      questions: mapSnap(questionsSnap),
-      claims: mapSnap(claimsSnap),
-      answers: mapSnap(answersSnap),
-      transactions: mapSnap(txSnap),
-      reviews: mapSnap(reviewsSnap),
-      messages: mapSnap(messagesSnap),
-      notifications: mapSnap(notifsSnap),
-      reports: mapSnap(reportsSnap),
+      users: (profilesRes.data || []).map(mapProfileRow),
+      subjects:
+        subjectsRes.data && subjectsRes.data.length > 0
+          ? subjectsRes.data
+          : DEMO_SEED_STATE.subjects,
+      questions: (questionsRes.data || []).map(mapQuestionRow),
+      claims: claimsRes.data || [],
+      answers: (answersRes.data || []).map(mapAnswerRow),
+      transactions: (txRes.data || []).map(mapTransactionRow),
+      reviews: (reviewsRes.data || []).map(mapReviewRow),
+      messages: (messagesRes.data || []).map(mapMessageRow),
+      notifications: (notifsRes.data || []).map(mapNotificationRow),
+      reports: (reportsRes.data || []).map(mapReportRow),
     };
   },
 
@@ -138,43 +266,44 @@ export const marketplaceService = {
       throw new Error('Minimum offered price is ₹50.');
     }
 
-    if (isFirebaseConfigured && db) {
-      const qRef = doc(collection(db, 'questions'));
+    if (isSupabaseConfigured && supabase) {
+      const folder = `${currentUser.uid}/${Date.now()}`;
       const uploadedAttachments = [];
       for (const file of payload.files || []) {
         uploadedAttachments.push(
-          await uploadAttachment(file, `questions/${currentUser.uid}/${qRef.id}`)
+          await uploadAttachment(file, 'question-attachments', folder)
         );
       }
-      const docData = {
-        id: qRef.id,
-        learnerId: currentUser.uid,
-        learnerName: currentUser.displayName,
-        title: payload.title.trim(),
-        description: payload.description.trim(),
-        subject: payload.subject,
-        topic: payload.topic.trim(),
-        difficulty: payload.difficulty,
-        expectedFormat: payload.expectedFormat,
-        deadline: payload.deadline,
-        offeredPrice: Number(payload.offeredPrice),
-        status: 'open',
-        paymentStatus: 'simulated_escrow_held',
-        assignedExplainerId: null,
-        assignedExplainerName: null,
-        claimId: null,
-        attachments: uploadedAttachments,
-        createdAt: serverTimestamp(),
-      };
-      await setDoc(qRef, docData);
-      return docData;
+      const { data, error } = await supabase
+        .from('questions')
+        .insert({
+          learner_id: currentUser.uid,
+          learner_name: currentUser.displayName,
+          title: payload.title.trim(),
+          description: payload.description.trim(),
+          subject: payload.subject,
+          topic: payload.topic.trim(),
+          difficulty: payload.difficulty,
+          expected_format: payload.expectedFormat,
+          deadline: payload.deadline,
+          offered_price: Number(payload.offeredPrice),
+          status: 'open',
+          payment_status: 'simulated_escrow_held',
+          attachments: uploadedAttachments,
+        })
+        .select('*')
+        .single();
+      if (error) throw new Error(error.message);
+      return mapQuestionRow(data);
     }
 
     const state = loadDemoState();
     const id = `q-${Date.now()}`;
     const attachments = [];
     for (const file of payload.files || []) {
-      attachments.push(await uploadAttachment(file, `questions/${currentUser.uid}/${id}`));
+      attachments.push(
+        await uploadAttachment(file, 'question-attachments', `${currentUser.uid}/${id}`)
+      );
     }
     const newQuestion = {
       id,
@@ -208,13 +337,14 @@ export const marketplaceService = {
       throw new Error('Switch your profile role to Explainer or Both to claim questions.');
     }
 
-    if (isFirebaseConfigured && functions) {
-      const callable = httpsCallable(functions, 'claimQuestion');
-      const res = await callable({ questionId });
-      return res.data;
+    if (isSupabaseConfigured && supabase) {
+      const { data, error } = await supabase.rpc('claim_question', {
+        p_question_id: questionId,
+      });
+      if (error) throw new Error(error.message);
+      return data;
     }
 
-    // Atomic-style lock simulation in local sandbox state
     const state = loadDemoState();
     const q = state.questions.find((item) => item.id === questionId);
     if (!q) throw new Error('Question not found.');
@@ -259,10 +389,13 @@ export const marketplaceService = {
   },
 
   async releaseClaim(questionId, user, reason = 'Released for reassignment') {
-    if (isFirebaseConfigured && functions) {
-      const callable = httpsCallable(functions, 'releaseClaim');
-      const res = await callable({ questionId, reason });
-      return res.data;
+    if (isSupabaseConfigured && supabase) {
+      const { data, error } = await supabase.rpc('release_claim', {
+        p_question_id: questionId,
+        p_reason: reason,
+      });
+      if (error) throw new Error(error.message);
+      return data;
     }
 
     const state = loadDemoState();
@@ -309,8 +442,12 @@ export const marketplaceService = {
   },
 
   async startProgress(questionId, explainer) {
-    if (isFirebaseConfigured && db) {
-      await updateDoc(doc(db, 'questions', questionId), { status: 'in_progress' });
+    if (isSupabaseConfigured && supabase) {
+      await supabase
+        .from('questions')
+        .update({ status: 'in_progress' })
+        .eq('id', questionId)
+        .eq('assigned_explainer_id', explainer.uid);
       return;
     }
     const state = loadDemoState();
@@ -324,43 +461,56 @@ export const marketplaceService = {
   async submitExplanation(payload, explainer) {
     const { questionId, method, title, summary, steps, richContent, files, videoFile } = payload;
 
-    if (isFirebaseConfigured && db) {
-      const qSnap = await getDoc(doc(db, 'questions', questionId));
-      if (!qSnap.exists()) throw new Error('Question not found.');
-      const q = qSnap.data();
+    if (isSupabaseConfigured && supabase) {
+      const { data: q, error: qErr } = await supabase
+        .from('questions')
+        .select('*')
+        .eq('id', questionId)
+        .single();
+      if (qErr || !q) throw new Error('Question not found.');
 
+      const folder = `${explainer.uid}/${questionId}`;
       const uploadedAttachments = [];
       for (const f of files || []) {
-        uploadedAttachments.push(await uploadAttachment(f, `answers/${explainer.uid}/${questionId}`));
+        uploadedAttachments.push(await uploadAttachment(f, 'answer-attachments', folder));
       }
-      let videoUrl = '';
+      let videoUrl = payload.videoPreviewUrl || '';
       if (videoFile) {
-        const videoMeta = await uploadAttachment(videoFile, `answers/${explainer.uid}/${questionId}`);
-        videoUrl = videoMeta?.url || '';
+        const videoMeta = await uploadAttachment(videoFile, 'answer-attachments', folder);
+        videoUrl = videoMeta?.url || videoUrl;
       }
 
-      const ansRef = await addDoc(collection(db, 'answers'), {
-        questionId,
-        learnerId: q.learnerId,
-        explainerId: explainer.uid,
-        explainerName: explainer.displayName,
-        method,
-        title,
-        summary,
-        steps: steps || [],
-        richContent: richContent || '',
-        attachments: uploadedAttachments,
-        videoUrl,
-        status: 'submitted',
-        createdAt: serverTimestamp(),
+      await supabase.from('answers').delete().eq('question_id', questionId);
+      const { data: ans, error: aErr } = await supabase
+        .from('answers')
+        .insert({
+          question_id: questionId,
+          learner_id: q.learner_id,
+          explainer_id: explainer.uid,
+          explainer_name: explainer.displayName,
+          method,
+          title,
+          summary: summary || '',
+          steps: (steps || []).filter(Boolean),
+          rich_content: richContent || '',
+          attachments: uploadedAttachments,
+          video_url: videoUrl,
+          status: 'submitted',
+        })
+        .select('*')
+        .single();
+      if (aErr) throw new Error(aErr.message);
+
+      await supabase.from('questions').update({ status: 'submitted' }).eq('id', questionId);
+      await supabase.from('notifications').insert({
+        user_id: q.learner_id,
+        title: 'Explanation submitted',
+        message: `${explainer.displayName} submitted a ${method} explanation for "${q.title}".`,
+        type: 'answer',
+        question_id: questionId,
       });
 
-      await updateDoc(doc(db, 'questions', questionId), {
-        status: 'submitted',
-        updatedAt: serverTimestamp(),
-      });
-
-      return { id: ansRef.id };
+      return mapAnswerRow(ans);
     }
 
     const state = loadDemoState();
@@ -372,11 +522,17 @@ export const marketplaceService = {
 
     const attachments = [];
     for (const f of files || []) {
-      attachments.push(await uploadAttachment(f, `answers/${explainer.uid}/${questionId}`));
+      attachments.push(
+        await uploadAttachment(f, 'answer-attachments', `${explainer.uid}/${questionId}`)
+      );
     }
     let videoUrl = payload.videoPreviewUrl || '';
     if (videoFile) {
-      const videoMeta = await uploadAttachment(videoFile, `answers/${explainer.uid}/${questionId}`);
+      const videoMeta = await uploadAttachment(
+        videoFile,
+        'answer-attachments',
+        `${explainer.uid}/${questionId}`
+      );
       videoUrl = videoMeta?.url || videoUrl;
     }
 
@@ -398,7 +554,6 @@ export const marketplaceService = {
       createdAt: now,
     };
 
-    // Replace previous draft/revision if updating
     state.answers = state.answers.filter((a) => a.questionId !== questionId);
     state.answers.unshift(answer);
     q.status = 'submitted';
@@ -419,16 +574,15 @@ export const marketplaceService = {
   },
 
   async requestRevision(questionId, answerId, note, learner) {
-    if (isFirebaseConfigured && db) {
-      await updateDoc(doc(db, 'answers', answerId), {
-        status: 'revision_requested',
-        revisionNote: note,
-        updatedAt: serverTimestamp(),
-      });
-      await updateDoc(doc(db, 'questions', questionId), {
-        status: 'revision_requested',
-        updatedAt: serverTimestamp(),
-      });
+    if (isSupabaseConfigured && supabase) {
+      await supabase
+        .from('answers')
+        .update({ status: 'revision_requested', revision_note: note })
+        .eq('id', answerId);
+      await supabase
+        .from('questions')
+        .update({ status: 'revision_requested' })
+        .eq('id', questionId);
       return;
     }
 
@@ -456,10 +610,13 @@ export const marketplaceService = {
   },
 
   async approveAndSimulatePayment(questionId, answerId, learner) {
-    if (isFirebaseConfigured && functions) {
-      const callable = httpsCallable(functions, 'approveExplanationAndSimulatePayment');
-      const res = await callable({ questionId, answerId });
-      return res.data;
+    if (isSupabaseConfigured && supabase) {
+      const { data, error } = await supabase.rpc(
+        'approve_explanation_and_simulate_payment',
+        { p_question_id: questionId, p_answer_id: answerId }
+      );
+      if (error) throw new Error(error.message);
+      return data;
     }
 
     const state = loadDemoState();
@@ -521,10 +678,17 @@ export const marketplaceService = {
   },
 
   async submitReview(payload, learner) {
-    if (isFirebaseConfigured && functions) {
-      const callable = httpsCallable(functions, 'submitReview');
-      const res = await callable(payload);
-      return res.data;
+    if (isSupabaseConfigured && supabase) {
+      const { data, error } = await supabase.rpc('submit_review', {
+        p_question_id: payload.questionId,
+        p_explainer_id: payload.explainerId,
+        p_rating: Number(payload.rating),
+        p_clarity: Number(payload.clarityRating),
+        p_usefulness: Number(payload.usefulnessRating),
+        p_comment: payload.comment,
+      });
+      if (error) throw new Error(error.message);
+      return data;
     }
 
     const state = loadDemoState();
@@ -566,17 +730,29 @@ export const marketplaceService = {
 
   async sendMessage({ questionId, recipientId, text }, sender) {
     if (!text.trim()) return null;
-    if (isFirebaseConfigured && db) {
-      const msgData = {
-        questionId,
-        participants: [sender.uid, recipientId],
-        senderId: sender.uid,
-        senderName: sender.displayName,
-        text: text.trim(),
-        createdAt: serverTimestamp(),
-      };
-      const refDoc = await addDoc(collection(db, 'messages'), msgData);
-      return { id: refDoc.id, ...msgData };
+    if (isSupabaseConfigured && supabase) {
+      const { data, error } = await supabase
+        .from('messages')
+        .insert({
+          question_id: questionId,
+          participants: [sender.uid, recipientId],
+          sender_id: sender.uid,
+          sender_name: sender.displayName,
+          text: text.trim(),
+        })
+        .select('*')
+        .single();
+      if (error) throw new Error(error.message);
+
+      await supabase.from('notifications').insert({
+        user_id: recipientId,
+        title: `New message from ${sender.displayName}`,
+        message: text.trim().slice(0, 90),
+        type: 'message',
+        question_id: questionId,
+      });
+
+      return mapMessageRow(data);
     }
 
     const state = loadDemoState();
@@ -605,8 +781,8 @@ export const marketplaceService = {
   },
 
   async markNotificationRead(notifId) {
-    if (isFirebaseConfigured && db) {
-      await updateDoc(doc(db, 'notifications', notifId), { read: true });
+    if (isSupabaseConfigured && supabase) {
+      await supabase.from('notifications').update({ read: true }).eq('id', notifId);
       return;
     }
     const state = loadDemoState();
@@ -618,16 +794,16 @@ export const marketplaceService = {
   },
 
   async submitReport({ targetType, targetId, reason }, reporter) {
-    if (isFirebaseConfigured && db) {
-      await addDoc(collection(db, 'reports'), {
-        reporterId: reporter.uid,
-        reporterName: reporter.displayName,
-        targetType,
-        targetId,
+    if (isSupabaseConfigured && supabase) {
+      const { error } = await supabase.from('reports').insert({
+        reporter_id: reporter.uid,
+        reporter_name: reporter.displayName,
+        target_type: targetType,
+        target_id: targetId,
         reason,
         status: 'open',
-        createdAt: serverTimestamp(),
       });
+      if (error) throw new Error(error.message);
       return;
     }
     const state = loadDemoState();
@@ -648,8 +824,11 @@ export const marketplaceService = {
     const existing = currentUser.blockedUsers || [];
     if (existing.includes(targetUserId)) return existing;
     const updated = [...existing, targetUserId];
-    if (isFirebaseConfigured && db) {
-      await updateDoc(doc(db, 'users', currentUser.uid), { blockedUsers: updated });
+    if (isSupabaseConfigured && supabase) {
+      await supabase
+        .from('profiles')
+        .update({ blocked_users: updated })
+        .eq('uid', currentUser.uid);
       return updated;
     }
     const state = loadDemoState();
@@ -666,26 +845,38 @@ export const marketplaceService = {
       throw new Error('Administrator privileges required.');
     }
 
-    if (isFirebaseConfigured && functions && ['setUserStatus', 'moderateQuestion', 'resolveReport'].includes(action)) {
-      const callable = httpsCallable(functions, 'adminAction');
-      const res = await callable({ action, targetId, payload });
-      return res.data;
-    }
+    if (isSupabaseConfigured && supabase) {
+      if (['setUserStatus', 'moderateQuestion', 'resolveReport'].includes(action)) {
+        const { error } = await supabase.rpc('admin_action', {
+          p_action: action,
+          p_target_id: targetId,
+          p_payload: payload || {},
+        });
+        if (error) throw new Error(error.message);
+        return { ok: true };
+      }
 
-    if (isFirebaseConfigured && db && action === 'addSubject') {
-      const sRef = doc(collection(db, 'subjects'));
-      await setDoc(sRef, { id: sRef.id, ...payload, active: true, questionCount: 0 });
-      return;
-    }
+      if (action === 'addSubject') {
+        const slug = payload.name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+        const { error } = await supabase.from('subjects').insert({
+          name: payload.name,
+          slug,
+          icon: 'BookOpen',
+          active: true,
+        });
+        if (error) throw new Error(error.message);
+        return { ok: true };
+      }
 
-    if (isFirebaseConfigured && db && action === 'toggleSubject') {
-      await updateDoc(doc(db, 'subjects', targetId), { active: payload.active });
-      return;
-    }
+      if (action === 'toggleSubject') {
+        await supabase.from('subjects').update({ active: payload.active }).eq('id', targetId);
+        return { ok: true };
+      }
 
-    if (isFirebaseConfigured && db && action === 'deleteSubject') {
-      await deleteDoc(doc(db, 'subjects', targetId));
-      return;
+      if (action === 'deleteSubject') {
+        await supabase.from('subjects').delete().eq('id', targetId);
+        return { ok: true };
+      }
     }
 
     const state = loadDemoState();
