@@ -434,6 +434,30 @@ begin
   if not found then
     raise exception 'Question not found.';
   end if;
+
+  -- Auto-reset if a previous claim exceeded the 3-hour answer deadline
+  if v_question.status in ('claimed', 'in_progress')
+     and v_question.claimed_at is not null
+     and v_question.claimed_at <= now() - interval '3 hours' then
+    if v_question.claim_id is not null then
+      update public.claims
+      set status = 'released',
+          release_reason = 'Auto-released: 3-hour explanation window expired',
+          released_at = now()
+      where id = v_question.claim_id;
+    end if;
+
+    update public.questions
+    set status = 'open',
+        assigned_explainer_id = null,
+        assigned_explainer_name = null,
+        claim_id = null,
+        claimed_at = null,
+        updated_at = now()
+    where id = p_question_id
+    returning * into v_question;
+  end if;
+
   if v_question.status <> 'open' then
     raise exception 'This question has already been claimed.';
   end if;
@@ -747,6 +771,68 @@ create policy "Anyone reads answer attachments"
   on storage.objects for select
   using (bucket_id = 'answer-attachments');
 
+-- 4f. Auto-release any claims where explainer did not submit within 3 hours
+create or replace function public.release_expired_claims()
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_row record;
+  v_count integer := 0;
+begin
+  for v_row in
+    select * from public.questions
+    where status in ('claimed', 'in_progress')
+      and claimed_at is not null
+      and claimed_at <= now() - interval '3 hours'
+    for update skip locked
+  loop
+    if v_row.claim_id is not null then
+      update public.claims
+      set status = 'released',
+          release_reason = 'Auto-released: 3-hour explanation window expired',
+          released_at = now()
+      where id = v_row.claim_id;
+    end if;
+
+    update public.questions
+    set status = 'open',
+        assigned_explainer_id = null,
+        assigned_explainer_name = null,
+        claim_id = null,
+        claimed_at = null,
+        updated_at = now()
+    where id = v_row.id;
+
+    insert into public.notifications (user_id, title, message, type, question_id)
+    values (
+      v_row.learner_id,
+      'Claim expired — question reopened',
+      'No answer was submitted within 3 hours for "' || v_row.title || '". It is back in the Marketplace.',
+      'reassignment',
+      v_row.id
+    );
+
+    if v_row.assigned_explainer_id is not null then
+      insert into public.notifications (user_id, title, message, type, question_id)
+      values (
+        v_row.assigned_explainer_id,
+        '3-hour claim window expired',
+        'Your claim on "' || v_row.title || '" expired after 3 hours without a submitted explanation.',
+        'reassignment',
+        v_row.id
+      );
+    end if;
+
+    v_count := v_count + 1;
+  end loop;
+
+  return v_count;
+end;
+$$;
+
 -- Enable realtime updates on marketplace tables (safe if already added)
 do $$
 begin
@@ -781,3 +867,19 @@ grant execute on function
   public.submit_review(uuid, uuid, integer, integer, integer, text),
   public.admin_action(text, text, jsonb)
 to authenticated;
+
+grant execute on function public.release_expired_claims() to anon, authenticated;
+
+-- Optional background sweep every 5 minutes if pg_cron extension is enabled
+do $$
+begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    perform cron.schedule(
+      'doubtx-expire-3h-claims',
+      '*/5 * * * *',
+      'select public.release_expired_claims();'
+    );
+  end if;
+exception when others then
+  null;
+end $$;

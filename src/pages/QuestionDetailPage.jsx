@@ -23,6 +23,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useMarketplace } from '../context/MarketplaceContext';
 import { StatusBadge } from '../components/common/StatusBadge';
+import { ClaimCountdownBadge } from '../components/common/ClaimCountdownBadge';
 import { PaymentBreakdownCard } from '../components/payments/PaymentBreakdownCard';
 import { aiCheckExplanationQuality } from '../services/aiArchitecture';
 import { formatDate, formatDateTime, formatFileSize, formatINR } from '../utils/formatters';
@@ -31,7 +32,7 @@ export function QuestionDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { currentUser } = useAuth();
-  const { questions, answers, messages, reviews, actions } = useMarketplace();
+  const { questions, answers, messages, reviews, refresh, actions } = useMarketplace();
 
   const question = questions.find((q) => q.id === id);
   const answer = answers.find((a) => a.questionId === id);
@@ -364,7 +365,7 @@ export function QuestionDetailPage() {
 
               {/* Claim / Release Action Bar */}
               <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-5">
-                <div className="text-xs text-zinc-400">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-400">
                   {question.assignedExplainerName ? (
                     <span>
                       Assigned Explainer:{' '}
@@ -373,6 +374,11 @@ export function QuestionDetailPage() {
                   ) : (
                     <span>Open for atomic 1-to-1 claim</span>
                   )}
+                  <ClaimCountdownBadge
+                    claimedAt={question.claimedAt}
+                    status={question.status}
+                    onExpired={refresh}
+                  />
                 </div>
 
                 <div className="flex flex-wrap gap-2">

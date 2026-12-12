@@ -1,11 +1,63 @@
 import { supabase, isSupabaseConfigured } from '../config/supabase';
 import { DEMO_SEED_STATE } from '../data/demoSeed';
-import { calculateCommissionSplit, formatFileSize } from '../utils/formatters';
+import { calculateCommissionSplit, formatFileSize, CLAIM_TIMEOUT_MS } from '../utils/formatters';
 
 const STORAGE_KEY = 'doubtx_sandbox_state_v1';
 
 function cloneSeed() {
   return JSON.parse(JSON.stringify(DEMO_SEED_STATE));
+}
+
+export function expireStaleClaimsInState(state, nowMs = Date.now()) {
+  let changed = false;
+  for (const q of state.questions || []) {
+    if (['claimed', 'in_progress'].includes(q.status) && q.claimedAt) {
+      const claimedMs = new Date(q.claimedAt).getTime();
+      if (!Number.isNaN(claimedMs) && nowMs - claimedMs >= CLAIM_TIMEOUT_MS) {
+        const prevExplainerId = q.assignedExplainerId;
+        if (q.claimId) {
+          const c = (state.claims || []).find((item) => item.id === q.claimId);
+          if (c) {
+            c.status = 'released';
+            c.releaseReason = 'Auto-released: 3-hour explanation window expired';
+            c.releasedAt = new Date(nowMs).toISOString();
+          }
+        }
+        q.status = 'open';
+        q.assignedExplainerId = null;
+        q.assignedExplainerName = null;
+        q.claimId = null;
+        q.claimedAt = null;
+        changed = true;
+
+        const nowIso = new Date(nowMs).toISOString();
+        state.notifications = state.notifications || [];
+        state.notifications.unshift({
+          id: `notif-exp-${q.id}-${nowMs}`,
+          userId: q.learnerId,
+          title: 'Claim expired — question reopened',
+          message: `No answer was submitted within 3 hours for "${q.title}". It is back in the Marketplace.`,
+          type: 'reassignment',
+          questionId: q.id,
+          read: false,
+          createdAt: nowIso,
+        });
+        if (prevExplainerId) {
+          state.notifications.unshift({
+            id: `notif-exp-e-${q.id}-${nowMs}`,
+            userId: prevExplainerId,
+            title: '3-hour claim window expired',
+            message: `Your claim on "${q.title}" expired after 3 hours without a submitted explanation.`,
+            type: 'reassignment',
+            questionId: q.id,
+            read: false,
+            createdAt: nowIso,
+          });
+        }
+      }
+    }
+  }
+  return changed;
 }
 
 export function loadDemoState() {
@@ -16,7 +68,11 @@ export function loadDemoState() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
       return seed;
     }
-    return JSON.parse(raw);
+    const parsed = JSON.parse(raw);
+    if (expireStaleClaimsInState(parsed)) {
+      saveDemoState(parsed);
+    }
+    return parsed;
   } catch {
     return cloneSeed();
   }
@@ -220,6 +276,11 @@ function mapReportRow(row) {
 export const marketplaceService = {
   async fetchAllLive() {
     if (!isSupabaseConfigured || !supabase) return null;
+    try {
+      await supabase.rpc('release_expired_claims');
+    } catch {
+      // Safe fallback if RPC hasn't been deployed yet
+    }
     const [
       profilesRes,
       subjectsRes,

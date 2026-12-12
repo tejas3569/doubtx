@@ -17,6 +17,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useMarketplace } from '../context/MarketplaceContext';
 import { StatusBadge } from '../components/common/StatusBadge';
+import { ClaimCountdownBadge } from '../components/common/ClaimCountdownBadge';
 import { formatDate, formatDateTime, formatINR } from '../utils/formatters';
 
 export function LearnerDashboardPage() {
@@ -194,8 +195,13 @@ export function LearnerDashboardPage() {
                       className="rounded-2xl border border-white/10 bg-[#000000] p-4 transition hover:border-[#6D001A]"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <StatusBadge status={q.status} />
+                          <ClaimCountdownBadge
+                            claimedAt={q.claimedAt}
+                            status={q.status}
+                            onExpired={refresh}
+                          />
                           <span className="text-xs text-zinc-400">{q.subject}</span>
                         </div>
                         <span className="text-sm font-bold text-[#F2B8C6]">

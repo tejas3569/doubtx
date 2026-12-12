@@ -1,4 +1,27 @@
 export const PLATFORM_COMMISSION_RATE = 0.15;
+export const CLAIM_TIMEOUT_HOURS = 3;
+export const CLAIM_TIMEOUT_MS = CLAIM_TIMEOUT_HOURS * 60 * 60 * 1000;
+
+export function getClaimRemainingMs(claimedAt, nowMs = Date.now()) {
+  if (!claimedAt) return null;
+  const claimedMs = claimedAt?.toDate
+    ? claimedAt.toDate().getTime()
+    : new Date(claimedAt).getTime();
+  if (Number.isNaN(claimedMs)) return null;
+  return Math.max(0, claimedMs + CLAIM_TIMEOUT_MS - nowMs);
+}
+
+export function formatCountdown(ms) {
+  if (ms === null || ms === undefined) return '';
+  if (ms <= 0) return 'Expired — resetting';
+  const totalSec = Math.floor(ms / 1000);
+  const hours = Math.floor(totalSec / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  if (hours > 0) return `${hours}h ${mins}m`;
+  if (mins > 0) return `${mins}m ${secs}s`;
+  return `${secs}s`;
+}
 
 export function formatINR(amount) {
   const num = Number(amount || 0);

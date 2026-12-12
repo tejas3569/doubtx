@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { calculateCommissionSplit, formatINR } from '../utils/formatters';
-import { marketplaceService, resetDemoState } from '../services/marketplaceService';
+import { marketplaceService, resetDemoState, expireStaleClaimsInState, loadDemoState, saveDemoState } from '../services/marketplaceService';
 import { aiCategorizeQuestion, aiDetectSubject } from '../services/aiArchitecture';
 import { normalizeSupabaseUrl } from '../config/supabase';
 import App from '../App';
@@ -105,6 +105,30 @@ describe('DoubtX Core Marketplace & Architecture Tests', () => {
     // Owner deletes open question cleanly
     const res = await marketplaceService.deleteQuestion('q-101', owner);
     expect(res.deletedId).toBe('q-101');
+  });
+
+  it('auto-resets claimed questions to open if explainer does not answer within 3 hours', async () => {
+    const explainer = { uid: 'demo-explainer-2', displayName: 'Meera Krishnan', role: 'explainer' };
+    await marketplaceService.claimQuestion('q-101', explainer);
+
+    const state = loadDemoState();
+    const claimedQ = state.questions.find((q) => q.id === 'q-101');
+    expect(claimedQ.status).toBe('claimed');
+
+    // Simulate 3h + 1m passing without an explanation submitted
+    const futureNow = new Date(claimedQ.claimedAt).getTime() + 3 * 60 * 60 * 1000 + 60000;
+    const changed = expireStaleClaimsInState(state, futureNow);
+    expect(changed).toBe(true);
+    saveDemoState(state);
+
+    const refreshed = loadDemoState();
+    const resetQ = refreshed.questions.find((q) => q.id === 'q-101');
+    expect(resetQ.status).toBe('open');
+    expect(resetQ.assignedExplainerId).toBeNull();
+
+    // Already submitted question (q-104) must NOT reset even after 3 hours
+    const submittedQ = refreshed.questions.find((q) => q.id === 'q-104');
+    expect(submittedQ.status).toBe('submitted');
   });
 
   it('normalizes Supabase URLs by stripping /rest/v1 or trailing paths', () => {
