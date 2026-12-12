@@ -304,11 +304,11 @@ export function QuestionDetailPage() {
                 </span>
               </div>
 
-              <h1 className="mt-4 text-2xl font-extrabold text-white sm:text-3xl">
+              <h1 className="mt-4 break-words text-2xl font-extrabold text-white sm:text-3xl">
                 {question.title}
               </h1>
 
-              <p className="mt-4 whitespace-pre-wrap text-sm leading-relaxed text-zinc-300">
+              <p className="mt-4 break-words whitespace-pre-wrap text-sm leading-relaxed text-zinc-300">
                 {question.description}
               </p>
 
@@ -452,9 +452,9 @@ export function QuestionDetailPage() {
                   </span>
                 </div>
 
-                <h2 className="mt-4 text-xl font-extrabold text-white">{answer.title}</h2>
+                <h2 className="mt-4 break-words text-xl font-extrabold text-white">{answer.title}</h2>
                 {answer.summary && (
-                  <p className="mt-1.5 text-sm text-zinc-300">{answer.summary}</p>
+                  <p className="mt-1.5 break-words text-sm text-zinc-300">{answer.summary}</p>
                 )}
 
                 {answer.revisionNote && (
@@ -490,7 +490,7 @@ export function QuestionDetailPage() {
                     <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-zinc-400">
                       Detailed Walkthrough
                     </div>
-                    <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed text-zinc-200">
+                    <pre className="break-words whitespace-pre-wrap font-sans text-sm leading-relaxed text-zinc-200">
                       {answer.richContent}
                     </pre>
                   </div>

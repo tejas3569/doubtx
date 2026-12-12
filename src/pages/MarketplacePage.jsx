@@ -311,14 +311,14 @@ export function MarketplacePage() {
               return (
                 <div
                   key={q.id}
-                  className="flex flex-col justify-between rounded-3xl border border-white/10 bg-[#121214] p-6 transition hover:-translate-y-0.5 hover:border-[#6D001A]"
+                  className="flex min-w-0 flex-col justify-between rounded-3xl border border-white/10 bg-[#121214] p-6 transition hover:-translate-y-0.5 hover:border-[#6D001A]"
                 >
-                  <div>
+                  <div className="min-w-0">
                     <div className="flex items-start justify-between gap-2">
-                      <span className="rounded-lg bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-zinc-200">
+                      <span className="truncate rounded-lg bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-zinc-200">
                         {q.subject}
                       </span>
-                      <span className="text-lg font-extrabold text-[#F2B8C6]">
+                      <span className="shrink-0 text-lg font-extrabold text-[#F2B8C6]">
                         {formatINR(q.offeredPrice)}
                       </span>
                     </div>
@@ -340,12 +340,12 @@ export function MarketplacePage() {
 
                     <Link
                       to={`/questions/${q.id}`}
-                      className="mt-3 block text-base font-bold leading-snug text-white hover:text-[#F2B8C6]"
+                      className="mt-3 block break-words text-base font-bold leading-snug text-white hover:text-[#F2B8C6]"
                     >
                       {q.title}
                     </Link>
 
-                    <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-zinc-400">
+                    <p className="mt-2 line-clamp-3 break-words text-xs leading-relaxed text-zinc-400">
                       {q.description}
                     </p>
                   </div>

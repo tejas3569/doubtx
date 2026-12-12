@@ -36,7 +36,7 @@ export function PaymentBreakdownCard({ offeredPrice, paymentStatus = 'simulated_
         </span>
       </div>
 
-      <div className={`mt-4 grid gap-3 ${compact ? 'grid-cols-3' : 'sm:grid-cols-3'}`}>
+      <div className={`mt-4 grid gap-3 ${compact ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-1 sm:grid-cols-3'}`}>
         <div className="rounded-xl border border-white/10 bg-[#000000] p-3">
           <div className="text-[11px] text-zinc-400">Learner Offer</div>
           <div className="mt-1 text-lg font-extrabold text-white">{formatINR(gross)}</div>

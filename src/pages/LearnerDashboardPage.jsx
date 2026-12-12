@@ -260,45 +260,66 @@ export function LearnerDashboardPage() {
             </div>
 
             {/* Payment History */}
-            <div className="rounded-3xl border border-white/10 bg-[#121214] p-6">
-              <div className="flex items-center justify-between">
+            <div className="min-w-0 rounded-3xl border border-white/10 bg-[#121214] p-5 sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-lg font-bold text-white">Payment History (Simulated Mode)</h2>
-                <span className="rounded-full bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-300">
+                <span className="shrink-0 rounded-full bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-300">
                   Development Simulation
                 </span>
               </div>
-              <div className="mt-4 overflow-x-auto">
+              <div className="mt-4">
                 {myTransactions.length === 0 ? (
                   <p className="py-6 text-center text-xs text-zinc-500">
                     No settled transactions yet. Approve an explanation to simulate INR escrow release.
                   </p>
                 ) : (
-                  <table className="w-full text-left text-xs">
-                    <thead className="border-b border-white/10 text-zinc-400">
-                      <tr>
-                        <th className="py-2.5 pr-4">Question</th>
-                        <th className="py-2.5 pr-4">Offer (INR)</th>
-                        <th className="py-2.5 pr-4">Platform Fee</th>
-                        <th className="py-2.5 pr-4">Status</th>
-                        <th className="py-2.5">Date</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-white/5 text-zinc-200">
+                  <>
+                    <div className="space-y-3 sm:hidden">
                       {myTransactions.map((tx) => (
-                        <tr key={tx.id}>
-                          <td className="py-3 pr-4 font-medium">{tx.questionTitle}</td>
-                          <td className="py-3 pr-4 font-bold text-[#F2B8C6]">{formatINR(tx.grossAmount)}</td>
-                          <td className="py-3 pr-4 text-zinc-400">{formatINR(tx.platformCommission)}</td>
-                          <td className="py-3 pr-4">
+                        <div key={tx.id} className="rounded-2xl border border-white/10 bg-[#000000] p-4 text-xs">
+                          <div className="break-words font-semibold text-white">{tx.questionTitle}</div>
+                          <div className="mt-2 flex items-center justify-between">
+                            <span className="font-bold text-[#F2B8C6]">{formatINR(tx.grossAmount)}</span>
                             <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] text-emerald-300">
                               {tx.status}
                             </span>
-                          </td>
-                          <td className="py-3 text-zinc-400">{formatDate(tx.createdAt)}</td>
-                        </tr>
+                          </div>
+                          <div className="mt-1.5 flex items-center justify-between text-[11px] text-zinc-400">
+                            <span>Fee: {formatINR(tx.platformCommission)}</span>
+                            <span>{formatDate(tx.createdAt)}</span>
+                          </div>
+                        </div>
                       ))}
-                    </tbody>
-                  </table>
+                    </div>
+                    <div className="hidden overflow-x-auto sm:block">
+                      <table className="w-full text-left text-xs">
+                        <thead className="border-b border-white/10 text-zinc-400">
+                          <tr>
+                            <th className="py-2.5 pr-4">Question</th>
+                            <th className="py-2.5 pr-4">Offer (INR)</th>
+                            <th className="py-2.5 pr-4">Platform Fee</th>
+                            <th className="py-2.5 pr-4">Status</th>
+                            <th className="py-2.5">Date</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-white/5 text-zinc-200">
+                          {myTransactions.map((tx) => (
+                            <tr key={tx.id}>
+                              <td className="py-3 pr-4 font-medium">{tx.questionTitle}</td>
+                              <td className="py-3 pr-4 font-bold text-[#F2B8C6]">{formatINR(tx.grossAmount)}</td>
+                              <td className="py-3 pr-4 text-zinc-400">{formatINR(tx.platformCommission)}</td>
+                              <td className="py-3 pr-4">
+                                <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] text-emerald-300">
+                                  {tx.status}
+                                </span>
+                              </td>
+                              <td className="py-3 text-zinc-400">{formatDate(tx.createdAt)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
                 )}
               </div>
             </div>

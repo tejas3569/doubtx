@@ -112,63 +112,115 @@ export function AdminDashboardPage() {
         </div>
 
         {/* Tab Panels */}
-        <div className="rounded-3xl border border-white/10 bg-[#121214] p-6">
+        <div className="min-w-0 rounded-3xl border border-white/10 bg-[#121214] p-4 sm:p-6">
           {activeTab === 'users' && (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="border-b border-white/10 text-zinc-400">
-                  <tr>
-                    <th className="py-3 pr-4">Name</th>
-                    <th className="py-3 pr-4">Email</th>
-                    <th className="py-3 pr-4">Role</th>
-                    <th className="py-3 pr-4">Status</th>
-                    <th className="py-3">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-white/5 text-zinc-200">
-                  {users.map((u) => (
-                    <tr key={u.uid}>
-                      <td className="py-3 pr-4 font-semibold">{u.displayName}</td>
-                      <td className="py-3 pr-4 text-zinc-400">{u.email}</td>
-                      <td className="py-3 pr-4 uppercase">{u.isAdmin ? 'Admin' : u.role}</td>
-                      <td className="py-3 pr-4">
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
-                            u.status === 'suspended'
-                              ? 'bg-rose-500/15 text-rose-300'
-                              : 'bg-emerald-500/15 text-emerald-300'
-                          }`}
-                        >
-                          {u.status || 'active'}
-                        </span>
-                      </td>
-                      <td className="py-3">
-                        {!u.isAdmin && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              runAdminAction(
-                                {
-                                  action: 'setUserStatus',
-                                  targetId: u.uid,
-                                  payload: {
-                                    status: u.status === 'suspended' ? 'active' : 'suspended',
-                                  },
+            <>
+              {/* Mobile User Cards */}
+              <div className="space-y-3 sm:hidden">
+                {users.map((u) => (
+                  <div
+                    key={u.uid}
+                    className="rounded-2xl border border-white/10 bg-[#000000] p-4"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-bold text-white">{u.displayName}</div>
+                        <div className="truncate text-xs text-zinc-400">{u.email}</div>
+                      </div>
+                      <span
+                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
+                          u.status === 'suspended'
+                            ? 'bg-rose-500/15 text-rose-300'
+                            : 'bg-emerald-500/15 text-emerald-300'
+                        }`}
+                      >
+                        {u.status || 'active'}
+                      </span>
+                    </div>
+                    <div className="mt-3 flex items-center justify-between gap-2 border-t border-white/5 pt-3 text-xs">
+                      <span className="uppercase text-zinc-400">{u.isAdmin ? 'Admin' : u.role}</span>
+                      {!u.isAdmin && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            runAdminAction(
+                              {
+                                action: 'setUserStatus',
+                                targetId: u.uid,
+                                payload: {
+                                  status: u.status === 'suspended' ? 'active' : 'suspended',
                                 },
-                                `Updated status for ${u.displayName}.`
-                              )
-                            }
-                            className="rounded-full border border-white/15 px-3 py-1 text-[11px] hover:border-[#6D001A]"
-                          >
-                            {u.status === 'suspended' ? 'Reactivate' : 'Suspend'}
-                          </button>
-                        )}
-                      </td>
+                              },
+                              `Updated status for ${u.displayName}.`
+                            )
+                          }
+                          className="rounded-full border border-white/15 px-3 py-1 text-[11px] text-white hover:border-[#6D001A]"
+                        >
+                          {u.status === 'suspended' ? 'Reactivate' : 'Suspend'}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop User Table */}
+              <div className="hidden overflow-x-auto sm:block">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-white/10 text-zinc-400">
+                    <tr>
+                      <th className="py-3 pr-4">Name</th>
+                      <th className="py-3 pr-4">Email</th>
+                      <th className="py-3 pr-4">Role</th>
+                      <th className="py-3 pr-4">Status</th>
+                      <th className="py-3">Action</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-white/5 text-zinc-200">
+                    {users.map((u) => (
+                      <tr key={u.uid}>
+                        <td className="py-3 pr-4 font-semibold">{u.displayName}</td>
+                        <td className="py-3 pr-4 text-zinc-400">{u.email}</td>
+                        <td className="py-3 pr-4 uppercase">{u.isAdmin ? 'Admin' : u.role}</td>
+                        <td className="py-3 pr-4">
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
+                              u.status === 'suspended'
+                                ? 'bg-rose-500/15 text-rose-300'
+                                : 'bg-emerald-500/15 text-emerald-300'
+                            }`}
+                          >
+                            {u.status || 'active'}
+                          </span>
+                        </td>
+                        <td className="py-3">
+                          {!u.isAdmin && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                runAdminAction(
+                                  {
+                                    action: 'setUserStatus',
+                                    targetId: u.uid,
+                                    payload: {
+                                      status: u.status === 'suspended' ? 'active' : 'suspended',
+                                    },
+                                  },
+                                  `Updated status for ${u.displayName}.`
+                                )
+                              }
+                              className="rounded-full border border-white/15 px-3 py-1 text-[11px] hover:border-[#6D001A]"
+                            >
+                              {u.status === 'suspended' ? 'Reactivate' : 'Suspend'}
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
 
           {activeTab === 'moderation' && (
@@ -211,32 +263,55 @@ export function AdminDashboardPage() {
           )}
 
           {activeTab === 'transactions' && (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="border-b border-white/10 text-zinc-400">
-                  <tr>
-                    <th className="py-3 pr-4">Question</th>
-                    <th className="py-3 pr-4">Gross (₹)</th>
-                    <th className="py-3 pr-4">Platform Fee (15%)</th>
-                    <th className="py-3 pr-4">Explainer Net</th>
-                    <th className="py-3 pr-4">Mode</th>
-                    <th className="py-3">Date</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-white/5 text-zinc-200">
-                  {transactions.map((tx) => (
-                    <tr key={tx.id}>
-                      <td className="py-3 pr-4 font-medium">{tx.questionTitle}</td>
-                      <td className="py-3 pr-4">{formatINR(tx.grossAmount)}</td>
-                      <td className="py-3 pr-4 text-[#F2B8C6]">{formatINR(tx.platformCommission)}</td>
-                      <td className="py-3 pr-4">{formatINR(tx.explainerEarnings)}</td>
-                      <td className="py-3 pr-4 uppercase text-amber-300">{tx.mode}</td>
-                      <td className="py-3 text-zinc-400">{formatDate(tx.createdAt)}</td>
+            <>
+              <div className="space-y-3 sm:hidden">
+                {transactions.length === 0 ? (
+                  <p className="py-6 text-center text-xs text-zinc-500">No transactions yet.</p>
+                ) : (
+                  transactions.map((tx) => (
+                    <div key={tx.id} className="rounded-2xl border border-white/10 bg-[#000000] p-4 text-xs">
+                      <div className="break-words font-semibold text-white">{tx.questionTitle}</div>
+                      <div className="mt-2 flex flex-wrap justify-between gap-2 text-zinc-400">
+                        <span>Gross: {formatINR(tx.grossAmount)}</span>
+                        <span className="text-[#F2B8C6]">Fee: {formatINR(tx.platformCommission)}</span>
+                        <span>Net: {formatINR(tx.explainerEarnings)}</span>
+                      </div>
+                      <div className="mt-2 flex items-center justify-between text-[11px] text-zinc-500">
+                        <span className="uppercase text-amber-300">{tx.mode}</span>
+                        <span>{formatDate(tx.createdAt)}</span>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div className="hidden overflow-x-auto sm:block">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-white/10 text-zinc-400">
+                    <tr>
+                      <th className="py-3 pr-4">Question</th>
+                      <th className="py-3 pr-4">Gross (₹)</th>
+                      <th className="py-3 pr-4">Platform Fee (15%)</th>
+                      <th className="py-3 pr-4">Explainer Net</th>
+                      <th className="py-3 pr-4">Mode</th>
+                      <th className="py-3">Date</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-white/5 text-zinc-200">
+                    {transactions.map((tx) => (
+                      <tr key={tx.id}>
+                        <td className="py-3 pr-4 font-medium">{tx.questionTitle}</td>
+                        <td className="py-3 pr-4">{formatINR(tx.grossAmount)}</td>
+                        <td className="py-3 pr-4 text-[#F2B8C6]">{formatINR(tx.platformCommission)}</td>
+                        <td className="py-3 pr-4">{formatINR(tx.explainerEarnings)}</td>
+                        <td className="py-3 pr-4 uppercase text-amber-300">{tx.mode}</td>
+                        <td className="py-3 text-zinc-400">{formatDate(tx.createdAt)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
 
           {activeTab === 'reports' && (

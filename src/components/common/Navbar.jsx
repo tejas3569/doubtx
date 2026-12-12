@@ -44,7 +44,7 @@ export function Navbar() {
   };
 
   const navLinkClass = ({ isActive }) =>
-    `text-sm font-medium transition-colors ${
+    `whitespace-nowrap text-sm font-medium transition-colors ${
       isActive ? 'text-[#F2B8C6] underline decoration-[#6D001A] decoration-2 underline-offset-8' : 'text-zinc-300 hover:text-white'
     }`;
 
@@ -61,8 +61,8 @@ export function Navbar() {
           <BrandLogo showTagline />
         </Link>
 
-        {/* Desktop Search */}
-        <form onSubmit={handleSearch} className="hidden max-w-xs flex-1 lg:flex">
+        {/* Desktop Search (shown on xl+ so nav items stay spacious on laptops) */}
+        <form onSubmit={handleSearch} className="hidden max-w-xs flex-1 xl:flex">
           <div className="relative w-full">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
             <input
@@ -76,7 +76,7 @@ export function Navbar() {
         </form>
 
         {/* Desktop Navigation */}
-        <nav className="hidden items-center gap-6 md:flex">
+        <nav className="hidden items-center gap-5 md:flex lg:gap-6">
           <NavLink to="/marketplace" className={navLinkClass}>
             Marketplace
           </NavLink>
@@ -162,11 +162,11 @@ export function Navbar() {
 
               <Link
                 to="/profile"
-                className="flex items-center gap-2 rounded-full border border-white/15 bg-[#121214] px-3 py-1.5 text-xs font-medium text-white transition hover:border-[#6D001A]"
+                className="flex shrink-0 items-center gap-2 rounded-full border border-white/15 bg-[#121214] px-3 py-1.5 text-xs font-medium text-white transition hover:border-[#6D001A]"
               >
-                <User className="h-3.5 w-3.5 text-[#E85D75]" />
+                <User className="h-3.5 w-3.5 shrink-0 text-[#E85D75]" />
                 <span className="max-w-[110px] truncate">{currentUser.displayName}</span>
-                <span className="rounded-full bg-[#6D001A] px-2 py-0.5 text-[10px] font-semibold uppercase text-white">
+                <span className="shrink-0 rounded-full bg-[#6D001A] px-2 py-0.5 text-[10px] font-semibold uppercase text-white">
                   {currentUser.isAdmin ? 'Admin' : currentUser.role}
                 </span>
               </Link>

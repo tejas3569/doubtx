@@ -155,8 +155,8 @@ export function UploadDoubtPage() {
                 </span>
               </div>
 
-              <h2 className="mt-4 text-2xl font-extrabold text-white">{title}</h2>
-              <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-zinc-300">
+            <h2 className="mt-4 break-words text-2xl font-extrabold text-white">{title}</h2>
+              <p className="mt-3 break-words whitespace-pre-wrap text-sm leading-relaxed text-zinc-300">
                 {description}
               </p>
 
@@ -283,8 +283,8 @@ export function UploadDoubtPage() {
               </div>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-4">
-              <div>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="min-w-0">
                 <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-zinc-300">
                   Difficulty
                 </label>
