@@ -308,14 +308,9 @@ create policy "Admins manage subjects"
   with check (public.is_admin_user());
 
 -- Questions
-create policy "Open questions visible publicly; non-open only to learner, explainer, or admin"
+create policy "All posted questions visible in Marketplace filter"
   on public.questions for select
-  using (
-    status = 'open'
-    or auth.uid() = learner_id
-    or auth.uid() = assigned_explainer_id
-    or public.is_admin_user()
-  );
+  using (status in ('open', 'submitted', 'completed') or auth.role() = 'authenticated');
 
 create policy "Active learners create open questions"
   on public.questions for insert
@@ -343,9 +338,14 @@ create policy "Claims readable by participants or admin"
   using (auth.uid() = explainer_id or auth.uid() = learner_id or public.is_admin_user());
 
 -- Answers
-create policy "Answers readable by participants or admin"
+create policy "Submitted and approved answers readable for Marketplace browse; drafts to participants or admin"
   on public.answers for select
-  using (auth.uid() = explainer_id or auth.uid() = learner_id or public.is_admin_user());
+  using (
+    status in ('submitted', 'approved')
+    or auth.uid() = explainer_id
+    or auth.uid() = learner_id
+    or public.is_admin_user()
+  );
 
 create policy "Assigned explainer inserts answers"
   on public.answers for insert

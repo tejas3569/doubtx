@@ -155,7 +155,7 @@ describe('DoubtX Core Marketplace & Architecture Tests', () => {
     expect(after.transactions.find((tx) => tx.id === 'tx-105')).toBeDefined();
   });
 
-  it('hides answered and reviewed questions from other users in the Marketplace', () => {
+  it('supports filtering Marketplace between Open Questions Only, Answered & Reviewed, and All Posted Questions', () => {
     localStorage.setItem('doubtx_demo_uid_v1', 'demo-explainer-2');
     render(
       <MemoryRouter>
@@ -167,13 +167,22 @@ describe('DoubtX Core Marketplace & Architecture Tests', () => {
       </MemoryRouter>
     );
 
+    // Default Open Questions Only shows open question (q-101) and hides answered/completed
     expect(screen.getByText(/Bellman-Ford negative cycle detection/i)).toBeInTheDocument();
     expect(screen.queryByText(/Eigenvalue decomposition vs SVD/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Backpropagation Jacobian dimensions/i)).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /Include My Claimed & Completed/i }));
-    expect(screen.queryByText(/Eigenvalue decomposition vs SVD/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Backpropagation Jacobian dimensions/i)).not.toBeInTheDocument();
+    // Answered & Reviewed shows submitted (q-104) and completed/reviewed (q-105)
+    fireEvent.click(screen.getByRole('button', { name: /Answered & Reviewed/i }));
+    expect(screen.getByText(/Eigenvalue decomposition vs SVD/i)).toBeInTheDocument();
+    expect(screen.getByText(/Backpropagation Jacobian dimensions/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Bellman-Ford negative cycle detection/i)).not.toBeInTheDocument();
+
+    // All Posted Questions shows open, answered, and reviewed questions from everyone
+    fireEvent.click(screen.getByRole('button', { name: /All Posted Questions/i }));
+    expect(screen.getByText(/Bellman-Ford negative cycle detection/i)).toBeInTheDocument();
+    expect(screen.getByText(/Eigenvalue decomposition vs SVD/i)).toBeInTheDocument();
+    expect(screen.getByText(/Backpropagation Jacobian dimensions/i)).toBeInTheDocument();
   });
 
   it('normalizes Supabase URLs by stripping /rest/v1 or trailing paths', () => {

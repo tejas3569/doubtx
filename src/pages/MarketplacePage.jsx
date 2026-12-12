@@ -49,15 +49,10 @@ export function MarketplacePage() {
     return questions.filter((q) => {
       if (blockedSet.has(q.learnerId)) return false;
 
-      // Once claimed, answered, completed, or reviewed, a question never shows in other users' Marketplace
-      const isParticipantOrAdmin =
-        Boolean(currentUser) &&
-        (q.learnerId === currentUser.uid ||
-          q.assignedExplainerId === currentUser.uid ||
-          currentUser.isAdmin);
-      if (q.status !== 'open' && !isParticipantOrAdmin) return false;
-
       if (statusFilter === 'open' && q.status !== 'open') return false;
+      if (statusFilter === 'answered' && !['submitted', 'completed'].includes(q.status)) {
+        return false;
+      }
       if (subjectFilter !== 'All' && q.subject !== subjectFilter) return false;
       if (difficultyFilter !== 'All' && q.difficulty !== difficultyFilter) return false;
       if (formatFilter !== 'All' && q.expectedFormat !== formatFilter) return false;
@@ -275,27 +270,36 @@ export function MarketplacePage() {
             <button
               type="button"
               onClick={() => setStatusFilter('open')}
-              className={`rounded-full px-3 py-1 text-xs font-medium ${
+              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                 statusFilter === 'open'
                   ? 'bg-[#6D001A] text-white'
-                  : 'bg-white/5 text-zinc-400'
+                  : 'bg-white/5 text-zinc-400 hover:text-white'
               }`}
             >
               Open Questions Only
             </button>
-            {currentUser && (
-              <button
-                type="button"
-                onClick={() => setStatusFilter('all')}
-                className={`rounded-full px-3 py-1 text-xs font-medium ${
-                  statusFilter === 'all'
-                    ? 'bg-[#6D001A] text-white'
-                    : 'bg-white/5 text-zinc-400'
-                }`}
-              >
-                Include My Claimed &amp; Completed
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => setStatusFilter('answered')}
+              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                statusFilter === 'answered'
+                  ? 'bg-[#6D001A] text-white'
+                  : 'bg-white/5 text-zinc-400 hover:text-white'
+              }`}
+            >
+              Answered &amp; Reviewed
+            </button>
+            <button
+              type="button"
+              onClick={() => setStatusFilter('all')}
+              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                statusFilter === 'all'
+                  ? 'bg-[#6D001A] text-white'
+                  : 'bg-white/5 text-zinc-400 hover:text-white'
+              }`}
+            >
+              All Posted Questions
+            </button>
           </div>
         </div>
 
@@ -409,8 +413,14 @@ export function MarketplacePage() {
                             : 'Claim Question'}
                         </button>
                       ) : (
-                        <span className="flex-1 rounded-xl bg-white/5 py-2.5 text-center text-xs font-medium text-zinc-500">
-                          Locked
+                        <span className="flex-1 rounded-xl bg-white/5 py-2.5 text-center text-xs font-medium capitalize text-zinc-400">
+                          {q.status === 'completed'
+                            ? q.reviewed
+                              ? 'Answered & Reviewed'
+                              : 'Completed'
+                            : q.status === 'submitted'
+                            ? 'Answered'
+                            : q.status.replace('_', ' ')}
                         </span>
                       )}
                     </div>
