@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react';
 import { calculateCommissionSplit, formatINR } from '../utils/formatters';
 import { marketplaceService, resetDemoState } from '../services/marketplaceService';
 import { aiCategorizeQuestion, aiDetectSubject } from '../services/aiArchitecture';
+import { normalizeSupabaseUrl } from '../config/supabase';
 import App from '../App';
 
 describe('DoubtX Core Marketplace & Architecture Tests', () => {
@@ -85,6 +86,11 @@ describe('DoubtX Core Marketplace & Architecture Tests', () => {
     expect(cat.status).toBe('not_connected');
     expect(det.connected).toBe(false);
     expect(det.status).toBe('not_connected');
+  });
+
+  it('normalizes Supabase URLs by stripping /rest/v1 or trailing paths', () => {
+    expect(normalizeSupabaseUrl('https://abc123.supabase.co/rest/v1')).toBe('https://abc123.supabase.co');
+    expect(normalizeSupabaseUrl('  https://abc123.supabase.co/  ')).toBe('https://abc123.supabase.co');
   });
 
   it('renders DoubtX homepage branding, hero CTA buttons, and tagline', () => {
