@@ -48,6 +48,15 @@ export function MarketplacePage() {
     const now = Date.now();
     return questions.filter((q) => {
       if (blockedSet.has(q.learnerId)) return false;
+
+      // Once claimed, answered, completed, or reviewed, a question never shows in other users' Marketplace
+      const isParticipantOrAdmin =
+        Boolean(currentUser) &&
+        (q.learnerId === currentUser.uid ||
+          q.assignedExplainerId === currentUser.uid ||
+          currentUser.isAdmin);
+      if (q.status !== 'open' && !isParticipantOrAdmin) return false;
+
       if (statusFilter === 'open' && q.status !== 'open') return false;
       if (subjectFilter !== 'All' && q.subject !== subjectFilter) return false;
       if (difficultyFilter !== 'All' && q.difficulty !== difficultyFilter) return false;
@@ -262,7 +271,7 @@ export function MarketplacePage() {
             </div>
           </div>
 
-          <div className="mt-3 flex items-center gap-2">
+          <div className="mt-3 flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setStatusFilter('open')}
@@ -274,17 +283,19 @@ export function MarketplacePage() {
             >
               Open Questions Only
             </button>
-            <button
-              type="button"
-              onClick={() => setStatusFilter('all')}
-              className={`rounded-full px-3 py-1 text-xs font-medium ${
-                statusFilter === 'all'
-                  ? 'bg-[#6D001A] text-white'
-                  : 'bg-white/5 text-zinc-400'
-              }`}
-            >
-              Show All Statuses
-            </button>
+            {currentUser && (
+              <button
+                type="button"
+                onClick={() => setStatusFilter('all')}
+                className={`rounded-full px-3 py-1 text-xs font-medium ${
+                  statusFilter === 'all'
+                    ? 'bg-[#6D001A] text-white'
+                    : 'bg-white/5 text-zinc-400'
+                }`}
+              >
+                Include My Claimed &amp; Completed
+              </button>
+            )}
           </div>
         </div>
 

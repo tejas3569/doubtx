@@ -308,9 +308,14 @@ create policy "Admins manage subjects"
   with check (public.is_admin_user());
 
 -- Questions
-create policy "Open questions visible publicly; all visible to authenticated"
+create policy "Open questions visible publicly; non-open only to learner, explainer, or admin"
   on public.questions for select
-  using (status = 'open' or auth.role() = 'authenticated');
+  using (
+    status = 'open'
+    or auth.uid() = learner_id
+    or auth.uid() = assigned_explainer_id
+    or public.is_admin_user()
+  );
 
 create policy "Active learners create open questions"
   on public.questions for insert

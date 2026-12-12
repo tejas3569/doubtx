@@ -1,7 +1,11 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { calculateCommissionSplit, formatINR } from '../utils/formatters';
 import { marketplaceService, resetDemoState, expireStaleClaimsInState, cleanupExpiredAnsweredInState, loadDemoState, saveDemoState } from '../services/marketplaceService';
+import { AuthProvider } from '../context/AuthContext';
+import { MarketplaceProvider } from '../context/MarketplaceContext';
+import { MarketplacePage } from '../pages/MarketplacePage';
 import { aiCategorizeQuestion, aiDetectSubject } from '../services/aiArchitecture';
 import { normalizeSupabaseUrl } from '../config/supabase';
 import App from '../App';
@@ -149,6 +153,27 @@ describe('DoubtX Core Marketplace & Architecture Tests', () => {
     // Open question (q-101) and settled transactions (tx-105) remain intact
     expect(after.questions.find((q) => q.id === 'q-101')).toBeDefined();
     expect(after.transactions.find((tx) => tx.id === 'tx-105')).toBeDefined();
+  });
+
+  it('hides answered and reviewed questions from other users in the Marketplace', () => {
+    localStorage.setItem('doubtx_demo_uid_v1', 'demo-explainer-2');
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <MarketplaceProvider>
+            <MarketplacePage />
+          </MarketplaceProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText(/Bellman-Ford negative cycle detection/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Eigenvalue decomposition vs SVD/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Backpropagation Jacobian dimensions/i)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Include My Claimed & Completed/i }));
+    expect(screen.queryByText(/Eigenvalue decomposition vs SVD/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Backpropagation Jacobian dimensions/i)).not.toBeInTheDocument();
   });
 
   it('normalizes Supabase URLs by stripping /rest/v1 or trailing paths', () => {
