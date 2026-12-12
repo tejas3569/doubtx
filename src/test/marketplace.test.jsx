@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { calculateCommissionSplit, formatINR } from '../utils/formatters';
-import { marketplaceService, resetDemoState, expireStaleClaimsInState, loadDemoState, saveDemoState } from '../services/marketplaceService';
+import { marketplaceService, resetDemoState, expireStaleClaimsInState, cleanupExpiredAnsweredInState, loadDemoState, saveDemoState } from '../services/marketplaceService';
 import { aiCategorizeQuestion, aiDetectSubject } from '../services/aiArchitecture';
 import { normalizeSupabaseUrl } from '../config/supabase';
 import App from '../App';
@@ -129,6 +129,26 @@ describe('DoubtX Core Marketplace & Architecture Tests', () => {
     // Already submitted question (q-104) must NOT reset even after 3 hours
     const submittedQ = refreshed.questions.find((q) => q.id === 'q-104');
     expect(submittedQ.status).toBe('submitted');
+  });
+
+  it('auto-deletes answered questions 30 hours after answer while preserving transactions and open questions', async () => {
+    const state = loadDemoState();
+    const submittedQ = state.questions.find((q) => q.id === 'q-104');
+    expect(submittedQ).toBeDefined();
+
+    // Simulate 30 hours + 1 minute after q-104 was answered
+    const futureNow = new Date(submittedQ.answeredAt).getTime() + 30 * 60 * 60 * 1000 + 60000;
+    const cleaned = cleanupExpiredAnsweredInState(state, futureNow);
+    expect(cleaned).toBe(true);
+    saveDemoState(state);
+
+    const after = loadDemoState();
+    // Answered question and its answer are removed after 30h
+    expect(after.questions.find((q) => q.id === 'q-104')).toBeUndefined();
+    expect(after.answers.find((a) => a.questionId === 'q-104')).toBeUndefined();
+    // Open question (q-101) and settled transactions (tx-105) remain intact
+    expect(after.questions.find((q) => q.id === 'q-101')).toBeDefined();
+    expect(after.transactions.find((tx) => tx.id === 'tx-105')).toBeDefined();
   });
 
   it('normalizes Supabase URLs by stripping /rest/v1 or trailing paths', () => {

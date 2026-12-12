@@ -24,6 +24,7 @@ import { useAuth } from '../context/AuthContext';
 import { useMarketplace } from '../context/MarketplaceContext';
 import { StatusBadge } from '../components/common/StatusBadge';
 import { ClaimCountdownBadge } from '../components/common/ClaimCountdownBadge';
+import { RetentionCountdownBadge } from '../components/common/RetentionCountdownBadge';
 import { PaymentBreakdownCard } from '../components/payments/PaymentBreakdownCard';
 import { aiCheckExplanationQuality } from '../services/aiArchitecture';
 import { formatDate, formatDateTime, formatFileSize, formatINR } from '../utils/formatters';
@@ -376,6 +377,11 @@ export function QuestionDetailPage() {
                   )}
                   <ClaimCountdownBadge
                     claimedAt={question.claimedAt}
+                    status={question.status}
+                    onExpired={refresh}
+                  />
+                  <RetentionCountdownBadge
+                    answeredAt={question.answeredAt || question.completedAt}
                     status={question.status}
                     onExpired={refresh}
                   />

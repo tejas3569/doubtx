@@ -1,6 +1,8 @@
 export const PLATFORM_COMMISSION_RATE = 0.15;
 export const CLAIM_TIMEOUT_HOURS = 3;
 export const CLAIM_TIMEOUT_MS = CLAIM_TIMEOUT_HOURS * 60 * 60 * 1000;
+export const ANSWER_RETENTION_HOURS = 30;
+export const ANSWER_RETENTION_MS = ANSWER_RETENTION_HOURS * 60 * 60 * 1000;
 
 export function getClaimRemainingMs(claimedAt, nowMs = Date.now()) {
   if (!claimedAt) return null;
@@ -9,6 +11,15 @@ export function getClaimRemainingMs(claimedAt, nowMs = Date.now()) {
     : new Date(claimedAt).getTime();
   if (Number.isNaN(claimedMs)) return null;
   return Math.max(0, claimedMs + CLAIM_TIMEOUT_MS - nowMs);
+}
+
+export function getRetentionRemainingMs(answeredAt, nowMs = Date.now()) {
+  if (!answeredAt) return null;
+  const answeredMs = answeredAt?.toDate
+    ? answeredAt.toDate().getTime()
+    : new Date(answeredAt).getTime();
+  if (Number.isNaN(answeredMs)) return null;
+  return Math.max(0, answeredMs + ANSWER_RETENTION_MS - nowMs);
 }
 
 export function formatCountdown(ms) {

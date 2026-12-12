@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { useMarketplace } from '../context/MarketplaceContext';
+import { PlatformRulesBanner } from '../components/common/PlatformRulesBanner';
 import { PaymentBreakdownCard } from '../components/payments/PaymentBreakdownCard';
 import { aiDetectSubject } from '../services/aiArchitecture';
 import { formatFileSize, formatINR } from '../utils/formatters';
@@ -131,6 +132,10 @@ export function UploadDoubtPage() {
             {error}
           </div>
         )}
+
+        <div className="mb-6">
+          <PlatformRulesBanner compact />
+        </div>
 
         {previewMode ? (
           <div className="space-y-6">

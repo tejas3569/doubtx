@@ -18,6 +18,8 @@ import { useAuth } from '../context/AuthContext';
 import { useMarketplace } from '../context/MarketplaceContext';
 import { StatusBadge } from '../components/common/StatusBadge';
 import { ClaimCountdownBadge } from '../components/common/ClaimCountdownBadge';
+import { RetentionCountdownBadge } from '../components/common/RetentionCountdownBadge';
+import { PlatformRulesBanner } from '../components/common/PlatformRulesBanner';
 import { formatDate, formatDateTime, formatINR } from '../utils/formatters';
 
 export function LearnerDashboardPage() {
@@ -119,6 +121,8 @@ export function LearnerDashboardPage() {
           </div>
         )}
 
+        <PlatformRulesBanner compact />
+
         {/* Summary KPI Cards */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {[
@@ -199,6 +203,11 @@ export function LearnerDashboardPage() {
                           <StatusBadge status={q.status} />
                           <ClaimCountdownBadge
                             claimedAt={q.claimedAt}
+                            status={q.status}
+                            onExpired={refresh}
+                          />
+                          <RetentionCountdownBadge
+                            answeredAt={q.answeredAt || q.completedAt}
                             status={q.status}
                             onExpired={refresh}
                           />

@@ -57,8 +57,12 @@ export const FAQ_ITEMS = [
     a: 'Learners can review submitted written or video explanations, message the assigned explainer directly, or request revisions before approving the explanation.',
   },
   {
-    q: 'What happens if an explainer cannot complete a claimed question?',
-    a: 'Explainers can release a claim before submission, or an administrator can reassign it under controlled conditions so the question returns to the open marketplace.',
+    q: 'What happens if an explainer does not answer after claiming?',
+    a: 'Explainers have 3 hours after claiming to submit an explanation. If no answer is submitted within 3 hours, the claim automatically resets and the question reopens in the Marketplace.',
+  },
+  {
+    q: 'How long are answered questions stored in the database?',
+    a: '30 hours after an answer is submitted, the question, explanation, chat thread, and uploaded attachments are automatically deleted from the database and storage. Transaction and earnings records remain preserved.',
   },
 ];
 
@@ -228,6 +232,7 @@ export const DEMO_SEED_STATE = {
       attachments: [],
       createdAt: '2026-12-10T09:00:00.000Z',
       claimedAt: '2026-12-10T09:35:00.000Z',
+      answeredAt: new Date(Date.now() - 2 * 3600000).toISOString(),
       isSampleDemo: true,
     },
     {
@@ -253,6 +258,7 @@ export const DEMO_SEED_STATE = {
       ],
       createdAt: '2026-12-07T14:20:00.000Z',
       claimedAt: '2026-12-07T14:45:00.000Z',
+      answeredAt: new Date(Date.now() - 6 * 3600000).toISOString(),
       completedAt: '2026-12-08T10:15:00.000Z',
       isSampleDemo: true,
     },

@@ -16,6 +16,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useMarketplace } from '../context/MarketplaceContext';
 import { StatusBadge } from '../components/common/StatusBadge';
+import { PlatformRulesBanner } from '../components/common/PlatformRulesBanner';
 import { formatDate, formatINR } from '../utils/formatters';
 
 export function MarketplacePage() {
@@ -156,6 +157,8 @@ export function MarketplacePage() {
             {error}
           </div>
         )}
+
+        <PlatformRulesBanner compact />
 
         {feedback.text && (
           <div

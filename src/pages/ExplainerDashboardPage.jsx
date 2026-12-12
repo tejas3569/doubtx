@@ -16,6 +16,8 @@ import { useAuth } from '../context/AuthContext';
 import { useMarketplace } from '../context/MarketplaceContext';
 import { StatusBadge } from '../components/common/StatusBadge';
 import { ClaimCountdownBadge } from '../components/common/ClaimCountdownBadge';
+import { RetentionCountdownBadge } from '../components/common/RetentionCountdownBadge';
+import { PlatformRulesBanner } from '../components/common/PlatformRulesBanner';
 import { aiRecommendExplainers } from '../services/aiArchitecture';
 import { formatDate, formatINR } from '../utils/formatters';
 
@@ -118,6 +120,8 @@ export function ExplainerDashboardPage() {
           </div>
         )}
 
+        <PlatformRulesBanner compact />
+
         {/* Earnings & Performance KPIs */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-2xl border border-[#6D001A] bg-[#121214] p-5">
@@ -189,6 +193,11 @@ export function ExplainerDashboardPage() {
                           <StatusBadge status={q.status} />
                           <ClaimCountdownBadge
                             claimedAt={q.claimedAt}
+                            status={q.status}
+                            onExpired={refresh}
+                          />
+                          <RetentionCountdownBadge
+                            answeredAt={q.answeredAt || q.completedAt}
                             status={q.status}
                             onExpired={refresh}
                           />

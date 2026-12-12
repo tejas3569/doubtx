@@ -1,6 +1,11 @@
 import { supabase, isSupabaseConfigured } from '../config/supabase';
 import { DEMO_SEED_STATE } from '../data/demoSeed';
-import { calculateCommissionSplit, formatFileSize, CLAIM_TIMEOUT_MS } from '../utils/formatters';
+import {
+  calculateCommissionSplit,
+  formatFileSize,
+  CLAIM_TIMEOUT_MS,
+  ANSWER_RETENTION_MS,
+} from '../utils/formatters';
 
 const STORAGE_KEY = 'doubtx_sandbox_state_v1';
 
@@ -60,6 +65,31 @@ export function expireStaleClaimsInState(state, nowMs = Date.now()) {
   return changed;
 }
 
+export function cleanupExpiredAnsweredInState(state, nowMs = Date.now()) {
+  const expiredIds = new Set();
+  for (const q of state.questions || []) {
+    if (['submitted', 'revision_requested', 'completed'].includes(q.status)) {
+      const refTime = q.answeredAt || q.completedAt;
+      if (refTime) {
+        const refMs = new Date(refTime).getTime();
+        if (!Number.isNaN(refMs) && nowMs - refMs >= ANSWER_RETENTION_MS) {
+          expiredIds.add(q.id);
+        }
+      }
+    }
+  }
+  if (expiredIds.size === 0) return false;
+
+  state.questions = (state.questions || []).filter((q) => !expiredIds.has(q.id));
+  state.claims = (state.claims || []).filter((c) => !expiredIds.has(c.questionId));
+  state.answers = (state.answers || []).filter((a) => !expiredIds.has(a.questionId));
+  state.messages = (state.messages || []).filter((m) => !expiredIds.has(m.questionId));
+  state.reviews = (state.reviews || []).filter((r) => !expiredIds.has(r.questionId));
+  state.notifications = (state.notifications || []).filter((n) => !expiredIds.has(n.questionId));
+  // Note: state.transactions is intentionally preserved as payment/earnings ledger
+  return true;
+}
+
 export function loadDemoState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -69,7 +99,9 @@ export function loadDemoState() {
       return seed;
     }
     const parsed = JSON.parse(raw);
-    if (expireStaleClaimsInState(parsed)) {
+    const expiredClaims = expireStaleClaimsInState(parsed);
+    const cleanedAnswered = cleanupExpiredAnsweredInState(parsed);
+    if (expiredClaims || cleanedAnswered) {
       saveDemoState(parsed);
     }
     return parsed;
@@ -177,6 +209,7 @@ function mapQuestionRow(row) {
     moderationNote: row.moderation_note || '',
     attachments: row.attachments || [],
     claimedAt: row.claimed_at,
+    answeredAt: row.answered_at,
     completedAt: row.completed_at,
     createdAt: row.created_at,
   };
@@ -280,6 +313,33 @@ export const marketplaceService = {
       await supabase.rpc('release_expired_claims');
     } catch {
       // Safe fallback if RPC hasn't been deployed yet
+    }
+    try {
+      // Clean up storage objects for answered questions past 30-hour retention before DB delete
+      const cutoffIso = new Date(Date.now() - ANSWER_RETENTION_MS).toISOString();
+      const { data: expiredQs } = await supabase
+        .from('questions')
+        .select('id, attachments')
+        .in('status', ['submitted', 'revision_requested', 'completed'])
+        .lte('answered_at', cutoffIso);
+      if (expiredQs && expiredQs.length > 0) {
+        const qPaths = [];
+        const qMarker = '/object/public/question-attachments/';
+        for (const eq of expiredQs) {
+          for (const att of eq.attachments || []) {
+            if (att?.storagePath) qPaths.push(att.storagePath);
+            else if (typeof att?.url === 'string' && att.url.includes(qMarker)) {
+              qPaths.push(decodeURIComponent(att.url.split(qMarker)[1]));
+            }
+          }
+        }
+        if (qPaths.length > 0) {
+          await supabase.storage.from('question-attachments').remove(qPaths);
+        }
+      }
+      await supabase.rpc('cleanup_expired_answered_questions');
+    } catch {
+      // Safe fallback if retention RPC hasn't been deployed yet
     }
     const [
       profilesRes,
@@ -631,7 +691,10 @@ export const marketplaceService = {
         .single();
       if (aErr) throw new Error(aErr.message);
 
-      await supabase.from('questions').update({ status: 'submitted' }).eq('id', questionId);
+      await supabase
+        .from('questions')
+        .update({ status: 'submitted', answered_at: new Date().toISOString() })
+        .eq('id', questionId);
       await supabase.from('notifications').insert({
         user_id: q.learner_id,
         title: 'Explanation submitted',
@@ -687,6 +750,7 @@ export const marketplaceService = {
     state.answers = state.answers.filter((a) => a.questionId !== questionId);
     state.answers.unshift(answer);
     q.status = 'submitted';
+    q.answeredAt = now;
 
     state.notifications.unshift({
       id: `notif-${Date.now()}`,

@@ -24,6 +24,7 @@ import {
   Award,
 } from 'lucide-react';
 import { SAMPLE_TESTIMONIALS, FAQ_ITEMS } from '../data/demoSeed';
+import { PlatformRulesBanner } from '../components/common/PlatformRulesBanner';
 import { useMarketplace } from '../context/MarketplaceContext';
 import { AI_CAPABILITIES } from '../services/aiArchitecture';
 import { formatINR } from '../utils/formatters';
@@ -421,6 +422,9 @@ export function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* PLATFORM RULES & RETENTION POLICY */}
+      <PlatformRulesBanner />
 
       {/* SAMPLE TESTIMONIALS: White (#FFFFFF) Section with Burgundy (#6D001A) Stars */}
       <section className="bg-[#FFFFFF] py-16 text-[#000000] sm:py-20">

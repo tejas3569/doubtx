@@ -62,6 +62,7 @@ create table if not exists public.questions (
   moderation_note text not null default '',
   attachments jsonb not null default '[]'::jsonb,
   claimed_at timestamptz,
+  answered_at timestamptz,
   completed_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -101,7 +102,7 @@ create table if not exists public.answers (
 
 create table if not exists public.transactions (
   id uuid primary key default gen_random_uuid(),
-  question_id uuid not null references public.questions(id) on delete cascade,
+  question_id uuid references public.questions(id) on delete set null,
   question_title text not null,
   learner_id uuid not null references public.profiles(uid) on delete cascade,
   explainer_id uuid not null references public.profiles(uid) on delete cascade,
@@ -833,6 +834,25 @@ begin
 end;
 $$;
 
+-- 4g. Auto-delete answered questions & explanations 30 hours after answer
+create or replace function public.cleanup_expired_answered_questions()
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_deleted integer := 0;
+begin
+  delete from public.questions
+  where status in ('submitted', 'revision_requested', 'completed')
+    and coalesce(answered_at, completed_at, updated_at) <= now() - interval '30 hours';
+
+  get diagnostics v_deleted = row_count;
+  return v_deleted;
+end;
+$$;
+
 -- Enable realtime updates on marketplace tables (safe if already added)
 do $$
 begin
@@ -869,8 +889,9 @@ grant execute on function
 to authenticated;
 
 grant execute on function public.release_expired_claims() to anon, authenticated;
+grant execute on function public.cleanup_expired_answered_questions() to anon, authenticated;
 
--- Optional background sweep every 5 minutes if pg_cron extension is enabled
+-- Optional background sweep every 5-15 minutes if pg_cron extension is enabled
 do $$
 begin
   if exists (select 1 from pg_extension where extname = 'pg_cron') then
@@ -878,6 +899,11 @@ begin
       'doubtx-expire-3h-claims',
       '*/5 * * * *',
       'select public.release_expired_claims();'
+    );
+    perform cron.schedule(
+      'doubtx-cleanup-30h-answered',
+      '*/15 * * * *',
+      'select public.cleanup_expired_answered_questions();'
     );
   end if;
 exception when others then
