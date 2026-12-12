@@ -1,0 +1,97 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { calculateCommissionSplit, formatINR } from '../utils/formatters';
+import { marketplaceService, resetDemoState } from '../services/marketplaceService';
+import { aiCategorizeQuestion, aiDetectSubject } from '../services/aiArchitecture';
+import App from '../App';
+
+describe('DoubtX Core Marketplace & Architecture Tests', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    resetDemoState();
+  });
+
+  it('calculates INR platform commission (15%) and explainer net (85%) accurately', () => {
+    const split = calculateCommissionSplit(1000);
+    expect(split.gross).toBe(1000);
+    expect(split.commission).toBe(150);
+    expect(split.net).toBe(850);
+    expect(formatINR(1000)).toContain('1,000');
+  });
+
+  it('prevents duplicate atomic claims and supports controlled claim release', async () => {
+    const explainer1 = { uid: 'demo-explainer-1', displayName: 'Vikramaditya Rao', role: 'explainer' };
+    const explainer2 = { uid: 'demo-explainer-2', displayName: 'Meera Krishnan', role: 'explainer' };
+
+    const claimRes = await marketplaceService.claimQuestion('q-101', explainer1);
+    expect(claimRes.questionId).toBe('q-101');
+
+    // Second explainer cannot claim an already-claimed question
+    await expect(marketplaceService.claimQuestion('q-101', explainer2)).rejects.toThrow(
+      /already claimed/i
+    );
+
+    // Controlled release returns it to open
+    const releaseRes = await marketplaceService.releaseClaim('q-101', explainer1, 'Schedule conflict');
+    expect(releaseRes.status).toBe('open');
+
+    // Now second explainer can claim it
+    const claimRes2 = await marketplaceService.claimQuestion('q-101', explainer2);
+    expect(claimRes2.questionId).toBe('q-101');
+  });
+
+  it('completes explanation submission, simulated payment settlement, and review flow', async () => {
+    const learner = { uid: 'demo-learner-1', displayName: 'Ananya Sharma', role: 'both' };
+    const explainer = { uid: 'demo-explainer-2', displayName: 'Meera Krishnan', role: 'explainer' };
+
+    await marketplaceService.claimQuestion('q-101', explainer);
+    const ans = await marketplaceService.submitExplanation(
+      {
+        questionId: 'q-101',
+        method: 'written',
+        title: 'Bellman-Ford Induction Proof',
+        summary: 'Complete negative cycle proof',
+        steps: ['Base case k=0', 'Inductive step k=V-1'],
+        richContent: 'Proof details...',
+      },
+      explainer
+    );
+    expect(ans.status).toBe('submitted');
+
+    const tx = await marketplaceService.approveAndSimulatePayment('q-101', ans.id, learner);
+    expect(tx.mode).toBe('simulation');
+    expect(tx.grossAmount).toBe(600);
+    expect(tx.platformCommission).toBe(90);
+    expect(tx.explainerEarnings).toBe(510);
+
+    const review = await marketplaceService.submitReview(
+      {
+        questionId: 'q-101',
+        explainerId: explainer.uid,
+        rating: 5,
+        clarityRating: 5,
+        usefulnessRating: 5,
+        comment: 'Clear proof!',
+      },
+      learner
+    );
+    expect(review.rating).toBe(5);
+  });
+
+  it('returns explicit not_connected status from future AI architecture stubs', async () => {
+    const cat = await aiCategorizeQuestion({ title: 'Test' });
+    const det = await aiDetectSubject('Test');
+    expect(cat.connected).toBe(false);
+    expect(cat.status).toBe('not_connected');
+    expect(det.connected).toBe(false);
+    expect(det.status).toBe('not_connected');
+  });
+
+  it('renders DoubtX homepage branding, hero CTA buttons, and tagline', () => {
+    render(<App />);
+    expect(screen.getByText(/Every doubt deserves an/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /I Have a Doubt/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /I Can Explain/i })).toBeInTheDocument();
+    expect(screen.getAllByText(/Ask\. Explain\. Earn\./i).length).toBeGreaterThan(0);
+  });
+});

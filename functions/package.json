@@ -1,0 +1,12 @@
+{
+  "name": "doubtx-functions",
+  "description": "Trusted server-side Cloud Functions for DoubtX marketplace",
+  "main": "index.js",
+  "engines": {
+    "node": "20"
+  },
+  "dependencies": {
+    "firebase-admin": "^12.5.0",
+    "firebase-functions": "^5.1.1"
+  }
+}

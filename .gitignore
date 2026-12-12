@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+functions/node_modules/
+
+# Build output
+dist/
+
+# Environment variables & secrets
+.env
+.env.local
+.env.*.local
+
+# Firebase debug & emulator logs
+firebase-debug.log
+firebase-debug.*.log
+firestore-debug.log
+ui-debug.log
+.firebase/
+
+# Editor / OS
+.DS_Store
+*.log

@@ -1,0 +1,153 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && request.auth.token.admin == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isNotBlocked() {
+      return isSignedIn() &&
+        (!exists(/databases/$(database)/documents/users/$(request.auth.uid)) ||
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status != 'suspended');
+    }
+
+    // Users collection: users can read basic profiles, create/update own non-privileged fields
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      allow create: if isOwner(userId)
+        && request.resource.data.uid == userId
+        && request.resource.data.role in ['learner', 'explainer', 'both']
+        && (!('isAdmin' in request.resource.data) || request.resource.data.isAdmin == false)
+        && (!('status' in request.resource.data) || request.resource.data.status == 'active')
+        && (!('totalEarnings' in request.resource.data) || request.resource.data.totalEarnings == 0)
+        && (!('ratingAvg' in request.resource.data) || request.resource.data.ratingAvg == 0);
+      allow update: if isAdmin() || (
+        isOwner(userId)
+        && !request.resource.data.diff(resource.data).affectedKeys()
+            .hasAny(['isAdmin', 'uid', 'totalEarnings', 'ratingAvg', 'reviewCount', 'status', 'verifiedBadge'])
+        && request.resource.data.role in ['learner', 'explainer', 'both']
+      );
+      allow delete: if isAdmin();
+    }
+
+    // Subjects collection: publicly readable, admin writable
+    match /subjects/{subjectId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Questions collection
+    match /questions/{questionId} {
+      allow read: if isSignedIn() || resource.data.status == 'open';
+      allow create: if isSignedIn()
+        && isNotBlocked()
+        && request.resource.data.learnerId == request.auth.uid
+        && request.resource.data.status == 'open'
+        && request.resource.data.offeredPrice is number
+        && request.resource.data.offeredPrice >= 50
+        && request.resource.data.offeredPrice <= 100000
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 8
+        && request.resource.data.title.size() <= 180
+        && request.resource.data.description is string
+        && request.resource.data.description.size() >= 15
+        && request.resource.data.difficulty in ['Beginner', 'Intermediate', 'Advanced', 'Expert']
+        && request.resource.data.expectedFormat in ['Written', 'Video', 'Either'];
+
+      // Claiming and status transitions should go through Cloud Functions for atomicity.
+      // Learner can edit open questions' content before a claim, or admin can moderate.
+      allow update: if isAdmin() || (
+        isOwner(resource.data.learnerId)
+        && resource.data.status == 'open'
+        && !request.resource.data.diff(resource.data).affectedKeys()
+            .hasAny(['learnerId', 'status', 'assignedExplainerId', 'claimId', 'paymentStatus'])
+      );
+      allow delete: if isAdmin() || (isOwner(resource.data.learnerId) && resource.data.status == 'open');
+    }
+
+    // Claims collection: managed atomically by Cloud Functions
+    match /claims/{claimId} {
+      allow read: if isAdmin()
+        || (isSignedIn() && (resource.data.explainerId == request.auth.uid || resource.data.learnerId == request.auth.uid));
+      allow write: if false; // Enforced exclusively via Cloud Functions transactions
+    }
+
+    // Answers collection
+    match /answers/{answerId} {
+      allow read: if isAdmin()
+        || (isSignedIn() && (resource.data.explainerId == request.auth.uid || resource.data.learnerId == request.auth.uid));
+      allow create: if isSignedIn()
+        && isNotBlocked()
+        && request.resource.data.explainerId == request.auth.uid
+        && request.resource.data.method in ['written', 'video'];
+      allow update: if isAdmin()
+        || (isSignedIn() && resource.data.learnerId == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'revisionNote', 'updatedAt']))
+        || (isSignedIn() && resource.data.explainerId == request.auth.uid
+            && resource.data.status in ['submitted', 'revision_requested']);
+      allow delete: if isAdmin();
+    }
+
+    // Transactions collection: server-controlled ledger (simulated or gateway verified)
+    match /transactions/{txId} {
+      allow read: if isAdmin()
+        || (isSignedIn() && (resource.data.learnerId == request.auth.uid || resource.data.explainerId == request.auth.uid));
+      allow write: if false; // Created/updated only via Cloud Functions
+    }
+
+    // Messages collection (1:1 question threads)
+    match /messages/{messageId} {
+      allow read: if isAdmin()
+        || (isSignedIn() && (request.auth.uid in resource.data.participants));
+      allow create: if isSignedIn()
+        && isNotBlocked()
+        && request.resource.data.senderId == request.auth.uid
+        && request.auth.uid in request.resource.data.participants
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 2000;
+      allow update, delete: if isAdmin();
+    }
+
+    // Reviews collection
+    match /reviews/{reviewId} {
+      allow read: if true;
+      allow create: if isSignedIn()
+        && request.resource.data.learnerId == request.auth.uid
+        && request.resource.data.rating >= 1
+        && request.resource.data.rating <= 5
+        && request.resource.data.clarityRating >= 1
+        && request.resource.data.clarityRating <= 5
+        && request.resource.data.usefulnessRating >= 1
+        && request.resource.data.usefulnessRating <= 5;
+      allow update, delete: if isAdmin();
+    }
+
+    // Notifications collection
+    match /notifications/{notifId} {
+      allow read: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow update: if isSignedIn()
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
+      allow create, delete: if isAdmin();
+    }
+
+    // Reports & moderation collection
+    match /reports/{reportId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.reporterId == request.auth.uid);
+      allow create: if isSignedIn()
+        && request.resource.data.reporterId == request.auth.uid
+        && request.resource.data.status == 'open';
+      allow update, delete: if isAdmin();
+    }
+  }
+}
