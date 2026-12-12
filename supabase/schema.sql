@@ -747,3 +747,30 @@ begin
 exception when duplicate_object then
   null;
 end $$;
+
+-- ----------------------------------------------------------------------------
+-- 6. EXPLICIT ROLE GRANTS (Required before RLS policies are evaluated)
+-- ----------------------------------------------------------------------------
+grant usage on schema public to anon, authenticated;
+grant select on public.subjects, public.questions, public.reviews to anon;
+grant select, insert, update, delete on
+  public.profiles,
+  public.subjects,
+  public.questions,
+  public.claims,
+  public.answers,
+  public.transactions,
+  public.messages,
+  public.reviews,
+  public.notifications,
+  public.reports
+to authenticated;
+grant usage, select on all sequences in schema public to anon, authenticated;
+grant execute on function
+  public.is_admin_user(),
+  public.claim_question(uuid),
+  public.release_claim(uuid, text),
+  public.approve_explanation_and_simulate_payment(uuid, uuid),
+  public.submit_review(uuid, uuid, integer, integer, integer, text),
+  public.admin_action(text, text, jsonb)
+to authenticated;
