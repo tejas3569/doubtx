@@ -397,6 +397,21 @@ export function QuestionDetailPage() {
                     </button>
                   )}
 
+                  {currentUser && !isLearner && !isExplainerCapable && question.status === 'open' && (
+                    <Link
+                      to="/profile"
+                      className="inline-flex items-center gap-2 rounded-full border border-[#6D001A] bg-[#6D001A]/25 px-4 py-2 text-xs font-semibold text-[#F2B8C6] hover:bg-[#6D001A] hover:text-white"
+                    >
+                      Switch Role to Explainer / Both to Claim
+                    </Link>
+                  )}
+
+                  {isLearner && question.status === 'open' && (
+                    <span className="rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-[11px] text-zinc-400">
+                      Your doubt — another explainer account can claim &amp; explain it
+                    </span>
+                  )}
+
                   {isAssignedExplainer && question.status === 'claimed' && (
                     <button
                       type="button"
