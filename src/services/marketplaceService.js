@@ -62,6 +62,7 @@ export async function uploadAttachment(file, bucketName, folderPath) {
       type: file.type,
       sizeLabel: formatFileSize(file.size),
       url: data.publicUrl,
+      storagePath: objectPath,
     };
   }
 
@@ -333,6 +334,70 @@ export const marketplaceService = {
     state.questions.unshift(newQuestion);
     saveDemoState(state);
     return newQuestion;
+  },
+
+  async deleteQuestion(questionId, currentUser) {
+    if (!currentUser) throw new Error('You must be signed in to delete a question.');
+
+    if (isSupabaseConfigured && supabase) {
+      const { data: q, error: fetchErr } = await supabase
+        .from('questions')
+        .select('id, learner_id, status, attachments')
+        .eq('id', questionId)
+        .single();
+      if (fetchErr || !q) throw new Error('Question not found.');
+
+      if (q.learner_id !== currentUser.uid && !currentUser.isAdmin) {
+        throw new Error('Only the question owner or an admin can delete this question.');
+      }
+      if (q.status === 'completed' && !currentUser.isAdmin) {
+        throw new Error('Completed questions with settled records cannot be deleted.');
+      }
+
+      // Safely clean up this question's Storage objects without failing the DB delete
+      try {
+        const marker = '/object/public/question-attachments/';
+        const paths = (q.attachments || [])
+          .map((att) => {
+            if (att?.storagePath) return att.storagePath;
+            if (typeof att?.url === 'string' && att.url.includes(marker)) {
+              return decodeURIComponent(att.url.split(marker)[1]);
+            }
+            return null;
+          })
+          .filter(Boolean);
+        if (paths.length > 0) {
+          await supabase.storage.from('question-attachments').remove(paths);
+        }
+      } catch {
+        // Storage cleanup failure must never corrupt or block database deletion
+      }
+
+      const { error: delErr } = await supabase
+        .from('questions')
+        .delete()
+        .eq('id', questionId);
+      if (delErr) throw new Error(delErr.message);
+      return { deletedId: questionId };
+    }
+
+    const state = loadDemoState();
+    const q = state.questions.find((item) => item.id === questionId);
+    if (!q) throw new Error('Question not found.');
+    if (q.learnerId !== currentUser.uid && !currentUser.isAdmin) {
+      throw new Error('Only the question owner or an admin can delete this question.');
+    }
+    if (q.status === 'completed' && !currentUser.isAdmin) {
+      throw new Error('Completed questions cannot be deleted.');
+    }
+
+    state.questions = state.questions.filter((item) => item.id !== questionId);
+    state.claims = state.claims.filter((c) => c.questionId !== questionId);
+    state.answers = state.answers.filter((a) => a.questionId !== questionId);
+    state.messages = state.messages.filter((m) => m.questionId !== questionId);
+    state.notifications = state.notifications.filter((n) => n.questionId !== questionId);
+    saveDemoState(state);
+    return { deletedId: questionId };
   },
 
   async claimQuestion(questionId, explainer) {

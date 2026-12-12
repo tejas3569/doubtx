@@ -59,6 +59,7 @@ export function QuestionDetailPage() {
   const [reviewComment, setReviewComment] = useState('');
   const [reportReason, setReportReason] = useState('');
   const [showReportModal, setShowReportModal] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [busyAction, setBusyAction] = useState('');
   const [toast, setToast] = useState({ type: '', text: '' });
 
@@ -431,6 +432,17 @@ export function QuestionDetailPage() {
                     >
                       <Unlock className="h-3.5 w-3.5" />
                       Release Claim
+                    </button>
+                  )}
+
+                  {(isLearner || currentUser?.isAdmin) && question.status !== 'completed' && (
+                    <button
+                      type="button"
+                      onClick={() => setShowDeleteModal(true)}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/35 bg-rose-500/10 px-4 py-2 text-xs font-semibold text-rose-300 hover:border-rose-400 hover:bg-rose-500/20"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Delete Question
                     </button>
                   )}
                 </div>
@@ -960,6 +972,47 @@ export function QuestionDetailPage() {
                 </button>
               </div>
             </form>
+          </div>
+        )}
+
+        {/* Delete Question Confirmation Modal */}
+        {showDeleteModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
+            <div className="w-full max-w-md rounded-3xl border border-white/15 bg-[#121214] p-6 shadow-2xl">
+              <h3 className="text-lg font-bold text-white">Delete This Question?</h3>
+              <p className="mt-2 break-words text-xs leading-relaxed text-zinc-400">
+                This will remove <strong className="text-white">“{question.title}”</strong> and safely clean up its attachments without affecting the rest of your database or storage.
+              </p>
+              <div className="mt-5 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowDeleteModal(false)}
+                  className="rounded-full border border-white/15 px-4 py-2 text-xs font-medium text-zinc-300"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={busyAction === 'delete'}
+                  onClick={async () => {
+                    setBusyAction('delete');
+                    try {
+                      await actions.deleteQuestion(question.id);
+                      navigate(isLearner ? '/learner' : '/marketplace');
+                    } catch (err) {
+                      setShowDeleteModal(false);
+                      notifyToast('error', err?.message || 'Unable to delete question.');
+                    } finally {
+                      setBusyAction('');
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-rose-600 px-5 py-2 text-xs font-bold text-white hover:bg-rose-500 disabled:opacity-60"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  {busyAction === 'delete' ? 'Deleting...' : 'Confirm Delete'}
+                </button>
+              </div>
+            </div>
           </div>
         )}
       </div>

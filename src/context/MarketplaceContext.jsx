@@ -76,6 +76,11 @@ export function MarketplaceProvider({ children }) {
       await refresh();
       return q;
     },
+    async deleteQuestion(questionId) {
+      const res = await marketplaceService.deleteQuestion(questionId, currentUser);
+      await refresh();
+      return res;
+    },
     async claimQuestion(questionId) {
       const res = await marketplaceService.claimQuestion(questionId, currentUser);
       await refresh();

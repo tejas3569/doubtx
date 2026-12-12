@@ -88,6 +88,25 @@ describe('DoubtX Core Marketplace & Architecture Tests', () => {
     expect(det.status).toBe('not_connected');
   });
 
+  it('allows owner to delete shared non-completed question safely without affecting other records', async () => {
+    const owner = { uid: 'demo-learner-1', displayName: 'Ananya Sharma', role: 'both' };
+    const otherUser = { uid: 'demo-explainer-1', displayName: 'Vikramaditya Rao', role: 'explainer' };
+
+    // Non-owner cannot delete
+    await expect(marketplaceService.deleteQuestion('q-101', otherUser)).rejects.toThrow(
+      /only the question owner/i
+    );
+
+    // Completed question cannot be deleted by learner
+    await expect(marketplaceService.deleteQuestion('q-105', owner)).rejects.toThrow(
+      /completed questions/i
+    );
+
+    // Owner deletes open question cleanly
+    const res = await marketplaceService.deleteQuestion('q-101', owner);
+    expect(res.deletedId).toBe('q-101');
+  });
+
   it('normalizes Supabase URLs by stripping /rest/v1 or trailing paths', () => {
     expect(normalizeSupabaseUrl('https://abc123.supabase.co/rest/v1')).toBe('https://abc123.supabase.co');
     expect(normalizeSupabaseUrl('  https://abc123.supabase.co/  ')).toBe('https://abc123.supabase.co');

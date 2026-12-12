@@ -327,9 +327,9 @@ create policy "Learner or explainer or admin updates allowed fields"
     or public.is_admin_user()
   );
 
-create policy "Learner can delete own open question or admin"
+create policy "Learner can delete own non-completed question or admin"
   on public.questions for delete
-  using ((auth.uid() = learner_id and status = 'open') or public.is_admin_user());
+  using ((auth.uid() = learner_id and status <> 'completed') or public.is_admin_user());
 
 -- Claims (written strictly via RPC)
 create policy "Claims readable by participants or admin"
@@ -731,6 +731,13 @@ create policy "Authenticated users upload question attachments"
 create policy "Anyone reads question attachments"
   on storage.objects for select
   using (bucket_id = 'question-attachments');
+
+create policy "Owners delete own question attachments"
+  on storage.objects for delete
+  using (
+    bucket_id = 'question-attachments'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
 
 create policy "Authenticated users upload answer attachments"
   on storage.objects for insert
